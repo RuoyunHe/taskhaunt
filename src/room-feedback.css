@@ -1,0 +1,79 @@
+.room-card.room-lightbox {
+  padding: 0;
+  max-width: 98vw;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 18px 80px #16251e88;
+}
+.room-lightbox::backdrop {
+  background: #15251ee8;
+}
+
+.entry-list .entry-farewell {
+  display: grid;
+  grid-template-columns: 43px minmax(0, 1fr) 26px;
+  align-items: center;
+  column-gap: 8px;
+  min-height: 55px;
+  padding: 3px 7px;
+  border: 1px solid #ccb986;
+  border-radius: 7px;
+  color: #384c36;
+  background: linear-gradient(105deg, #f4e5b7, #f8f4df 50%, #eaf0df);
+}
+.entry-farewell .entry-text small {
+  color: #59684c;
+}
+.farewell-check {
+  justify-self: center;
+  color: #536f4c;
+}
+.farewell-medallion {
+  position: relative;
+  isolation: isolate;
+  width: 41px;
+  height: 43px;
+  border: 1px solid #b8a571;
+  border-radius: 50% 50% 46% 46%;
+  background: radial-gradient(ellipse at 48% 58%, #f7ebbe 3%, #d7bd84 68%, #a99871);
+}
+.farewell-medallion .spirit-art {
+  inset: -5%;
+  width: 110%;
+  height: 110%;
+  animation: none;
+}
+.farewell-medallion .ghost-body {
+  animation: ledger-spirit-settles var(--farewell) ease-in-out both;
+  transform-origin: 50% 80%;
+}
+.farewell-medallion .ghost-wave {
+  display: none;
+}
+.farewell-medallion .prop-0 {
+  --landing-x: 125%;
+}
+.farewell-medallion .prop-1 {
+  --landing-x: -125%;
+}
+.farewell-medallion .keepsake {
+  animation: fold var(--farewell) cubic-bezier(.4,0,.55,1) both;
+}
+@keyframes ledger-spirit-settles {
+  0%, 12% { transform: translateY(0) rotate(0); }
+  38% { transform: translateY(-4%) rotate(-6deg); }
+  60% { transform: translateY(-2%) rotate(4deg); }
+  78% { opacity: 1; }
+  100% { transform: translateY(-9%) rotate(0); opacity: .3; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .farewell-medallion .ghost-body,
+  .farewell-medallion .keepsake {
+    animation: none !important;
+  }
+  .farewell-medallion .keepsake {
+    opacity: .75;
+  }
+}

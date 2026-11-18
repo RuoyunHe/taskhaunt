@@ -1,0 +1,32 @@
+{
+  "name": "taskhaunt",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "dependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "dexie": "^4.0.11",
+    "lucide-react": "^0.577.0",
+    "@fontsource-variable/dm-sans": "^5.1.0",
+    "@fontsource/baskervville": "^5.1.0",
+    "@fontsource/ibm-plex-mono": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.4.1",
+    "typescript": "~5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.2",
+    "fake-indexeddb": "^6.0.0",
+    "@playwright/test": "^1.56.0"
+  }
+}

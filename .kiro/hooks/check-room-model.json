@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Check task dates, backups and seats",
+      "description": "Run the two Kiro-written regression suites after edits to the task model or seat allocation.",
+      "trigger": "PostFileSave",
+      "matcher": "(?:^|[/\\\\])src[/\\\\](?:model|seating)\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "node ./node_modules/vitest/vitest.mjs run tests/kiro-calendar-backup.test.ts tests/seating.test.ts"
+      }
+    }
+  ]
+}
