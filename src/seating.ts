@@ -53,35 +53,42 @@ export function sameSeatMap(a: SeatMap, b: SeatMap): boolean {
  */
 export function projectSeats(tasks: readonly Task[], day: string, previous?: unknown, now = Date.now()): SeatProjection {
   const prior = readSeatMap(previous)
-  const byId = new Map(tasks.map(t => [t.id, t]))
+  const previousSeats = Object.entries(prior)
+  const byId = new Map<string, Task>()
+  if (previousSeats.length) {
+    for (const task of tasks) {
+      if (Object.hasOwn(prior, task.id)) byId.set(task.id, task)
+    }
+  }
   const due = currentTasks([...tasks], day).sort(byPlan)
   const dueIds = new Set(due.map(t => t.id))
   const inUndoWindow = (t: Task) => t.status !== 'open' && t.planDate <= day && t.closedAt !== null && now - t.closedAt < undoWindowMs
 
   const kept = new Map<string, SeatKey>()
-  const occupant = new Map<string, string>() // seat -> task ID drawn or reserved there
+  const numbers = Array.from({length: seatsPerArea}, (_, index) => index)
+  const freeSeats = new Map(areas.map(area => [area, new Set(numbers)]))
   const holder = new Map<string, string>()   // seat -> task ID that only prefers it
   const seated: SeatedTask[] = [], reserved: SeatedTask[] = []
   const occupy = (t: Task, seat: number, list: SeatedTask[]) => {
     const key = seatId(t.category, seat)
     const held = holder.get(key)
     if (held !== undefined) { holder.delete(key); kept.delete(held) }
-    occupant.set(key, t.id)
+    freeSeats.get(t.category)!.delete(seat)
     kept.set(t.id, {area: t.category, seat})
     list.push({task: t, area: t.category, seat})
   }
 
-  const claims = Object.entries(prior)
+  const claims = previousSeats
     .map(([id, key]) => ({task: byId.get(id), key}))
     .filter((c): c is {task: Task; key: SeatKey} => !!c.task && c.task.category === c.key.area)
     .sort((a, b) => byPlan(a.task, b.task))
   for (const {task, key} of claims) {
     if (!dueIds.has(task.id) && !inUndoWindow(task)) continue
-    if (!occupant.has(seatId(key.area, key.seat))) occupy(task, key.seat, dueIds.has(task.id) ? seated : reserved)
+    if (freeSeats.get(key.area)!.has(key.seat)) occupy(task, key.seat, dueIds.has(task.id) ? seated : reserved)
   }
   for (const {task, key} of claims) {
     const s = seatId(key.area, key.seat)
-    if (kept.has(task.id) || occupant.has(s) || holder.has(s) || dueIds.has(task.id) || inUndoWindow(task)) continue
+    if (kept.has(task.id) || !freeSeats.get(key.area)!.has(key.seat) || holder.has(s) || dueIds.has(task.id) || inUndoWindow(task)) continue
     holder.set(s, task.id)
     kept.set(task.id, key)
   }
@@ -89,21 +96,21 @@ export function projectSeats(tasks: readonly Task[], day: string, previous?: unk
   for (const t of previous === undefined ? [...tasks].sort(byPlan) : []) {
     if (kept.has(t.id) || !inUndoWindow(t) || t.slot >= seatsPerArea) continue
     const s = seatId(t.category, t.slot)
-    if (!occupant.has(s) && !holder.has(s)) occupy(t, t.slot, reserved)
+    if (freeSeats.get(t.category)!.has(t.slot) && !holder.has(s)) occupy(t, t.slot, reserved)
   }
 
   const overflow = Object.fromEntries(areas.map(a => [a, [] as Task[]])) as Record<Area, Task[]>
   const seatedIds = new Set(seated.map(s => s.task.id))
   const newcomers = due.filter(t => !seatedIds.has(t.id))
   newcomers.forEach((t, i) => {
+    const free = freeSeats.get(t.category)!
+    if (!free.size) { overflow[t.category].push(t); return }
     const own = Object.hasOwn(prior, t.id) && prior[t.id].area === t.category ? prior[t.id].seat : undefined
     const preferred = own ?? t.slot
-    const free = Array.from({length: seatsPerArea}, (_, s) => s).filter(s => !occupant.has(seatId(t.category, s)))
-    if (!free.length) { overflow[t.category].push(t); return }
-    if (free.includes(preferred) && !holder.has(seatId(t.category, preferred))) return occupy(t, preferred, seated)
+    if (free.has(preferred) && !holder.has(seatId(t.category, preferred))) return occupy(t, preferred, seated)
     const later = newcomers.slice(i + 1)
     const rank = (s: number) => holder.has(seatId(t.category, s)) ? 2 : later.some(o => o.category === t.category && o.slot === s) ? 1 : 0
-    occupy(t, free.reduce((best, s) => rank(s) < rank(best) ? s : best), seated)
+    occupy(t, [...free].reduce((best, s) => rank(s) < rank(best) ? s : best), seated)
   })
 
   const order = (a: SeatedTask, b: SeatedTask) => areas.indexOf(a.area) - areas.indexOf(b.area) || a.seat - b.seat
@@ -130,9 +137,11 @@ export function seatRoom<R extends SeatedRoom>(room: R, day: string, now = Date.
 
 /**
  * Wraps a room edit so seats are recorded before and after it, inside the same storage transaction.
- * `realDay` is the real local day; demo rooms use their own day via `dayForRoom`.
+ * The room is projected for the day the transaction commits. A task can only
+ * reserve a seat if it was due on the day its close was requested. IndexedDB
+ * may queue that request behind another writer across local midnight.
  */
-export function reseat<R extends SeatedRoom>(room: R, realDay: string, edit: (latest: R) => R, now = Date.now()): R {
+export function reseat<R extends SeatedRoom>(room: R, realDay: string, edit: (latest: R) => R, now = Date.now(), actionRealDay = realDay): R {
   const priorDay = dayForRoom(room, realDay)
   const before = seatRoom(room, priorDay, now)
   const after = edit(before)
@@ -141,7 +150,8 @@ export function reseat<R extends SeatedRoom>(room: R, realDay: string, edit: (la
   // that preference into an undo reservation when the room rolls past midnight.
   let seats = after.seats
   if (seats && before.tasks !== after.tasks) {
-    const futureIds = new Set(before.tasks.filter(t => t.status === 'open' && t.planDate > priorDay).map(t => t.id))
+    const actionDay = dayForRoom(room, actionRealDay)
+    const futureIds = new Set(before.tasks.filter(t => t.status === 'open' && t.planDate > actionDay).map(t => t.id))
     const closedFuture = after.tasks.filter(t => t.status !== 'open' && futureIds.has(t.id) && Object.hasOwn(seats!, t.id))
     if (closedFuture.length) {
       seats = {...seats}

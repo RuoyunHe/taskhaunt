@@ -1,16 +1,24 @@
-import { useEffect,useRef,type CSSProperties } from 'react'
-import { Archive, CalendarDays, Check, CheckCheck, Circle, Feather, ListChecks, Pencil, Plus, RotateCcw, X } from 'lucide-react'
-import { age, displayTitle, taskFilter, type Area, type Filter, type Locale, type Status, type Task } from './model'
+import { useEffect,useId,useMemo,useRef,useState,type CSSProperties,type FormEvent } from 'react'
+import { Archive, CalendarDays, Check, CheckCheck, ChevronLeft, ChevronRight, Circle, Feather, ListChecks, Pencil, Plus, RotateCcw, Search, X } from 'lucide-react'
+import { age, areas, displayTitle, taskFilter, zone, type Area, type Draft, type Filter, type Locale, type Status, type Task } from './model'
 import { areaNames,formatDay,words } from './words'
 import { areaIcons, SpiritArtwork, type Farewell } from './RoomScene'
 import {atmosphere} from './weather'
+import './first-task.css'
+import './journal-search.css'
 
 interface Props { tasks:Task[];leaving:Farewell[];filter:Filter;day:string;locale:Locale;selected:string|null; focusRow:number;
+  onFirstTask?:(draft:Draft)=>Promise<boolean|string>;
   onFilter:(f:Filter)=>void;onSelect:(id:string)=>void;onAdd:()=>void;onEdit:(t:Task)=>void;onStatus:(t:Task,status:Status)=>void }
+const archiveCalendar = {
+  en: new Intl.DateTimeFormat('en-GB',{timeZone:zone,day:'numeric',month:'short',year:'numeric'}),
+  zh: new Intl.DateTimeFormat('zh-CN',{timeZone:zone,day:'numeric',month:'numeric',year:'numeric'})
+}
 function dayLabel(t:Task,day:string,locale:Locale) {
-  const w=words(locale), days=age(day,t.planDate)
-  if(t.status!=='open') return formatDay(t.planDate,locale)
+  const w=words(locale)
+  if(t.status!=='open'&&t.closedAt!==null) return archiveCalendar[locale].format(t.closedAt)
   if(t.planDate>day)return formatDay(t.planDate,locale)
+  const days=age(day,t.planDate)
   return days===0?w('Today','今天'):w(days+'d carried over','已跨天 '+days+' 天')
 }
 const settledProps:Record<Area,[string,string]>={
@@ -19,36 +27,164 @@ const settledProps:Record<Area,[string,string]>={
   letters:['The letters settle.','信笺收好了。'],
   keepsakes:['The keys come to rest.','钥匙归位了。']
 }
-function FarewellRow({task,locale}:{task:Task;locale:Locale}){
+function FarewellRow({task,locale,seat}:{task:Task;locale:Locale;seat?:number}){
   const w=words(locale)
   return <article className="entry entry-farewell" data-farewell-entry={task.id} style={{'--farewell':atmosphere.farewellMs+'ms'} as CSSProperties}>
-    <div className="farewell-medallion" aria-hidden="true"><SpiritArtwork task={task} leaving/></div>
+    <div className="farewell-medallion" aria-hidden="true"><SpiritArtwork task={task} seat={seat} leaving/></div>
     <div className="entry-text"><strong>{displayTitle(task,locale)}</strong><small>{w(...settledProps[task.category])}</small></div>
     <CheckCheck size={18} aria-hidden="true" className="farewell-check"/>
   </article>
 }
-export function Ledger({tasks,leaving,filter,day,locale,selected,focusRow,onFilter,onSelect,onAdd,onEdit,onStatus}:Props){
+const firstHints:Record<Area,{example:[string,string];arrival:[string,string]}> = {
+  study:{example:['Read a chapter','读完一章书'],arrival:['Two loose pages will float beside your spirit.','两张散页会浮在书页幽灵身边。']},
+  home:{example:['Fold the clean towels','叠好洗净的毛巾'],arrival:['Two scraps of linen will follow your spirit.','两块布料会跟着家务幽灵。']},
+  letters:{example:['Write a thank-you note','写一封感谢信'],arrival:['Two little notes will follow your spirit to the window.','两张信笺会跟着幽灵来到窗边。']},
+  keepsakes:{example:['Back up my photos','备份照片'],arrival:['Two small keys will follow your keepsake spirit.','两把钥匙会围着藏物幽灵打转。']}
+}
+const entriesPerPage=30
+const searchText=(text:string)=>text.normalize('NFKC').trim().toLowerCase()
+export function Ledger({tasks,leaving,filter,day,locale,selected,focusRow,onFilter,onSelect,onAdd,onEdit,onStatus,onFirstTask}:Props){
   const w=words(locale), archive=filter==='done'||filter==='cancelled'
   const refs=useRef(new Map<string,HTMLButtonElement>())
-  useEffect(()=>{if(focusRow&&selected){const node=refs.current.get(selected);node?.focus({preventScroll:true});node?.scrollIntoView({block:'nearest',behavior:'instant'})}},[focusRow]) // Selecting from the room explicitly locates the ledger row.
-  const departures=new Map(filter==='now'?leaving.filter(f=>f.showInLedger).map(f=>[f.task.id,f]):[])
-  const visible=tasks.filter(t=>taskFilter(t,day)===filter||(t.status==='done'&&departures.has(t.id))).sort((a,b)=>archive?(b.closedAt??0)-(a.closedAt??0):a.planDate.localeCompare(b.planDate)||a.createdAt-b.createdAt||a.id.localeCompare(b.id))
-  const tab=(f:Filter,en:string,zh:string)=><button aria-pressed={f===filter} className={f===filter?'active':''} onClick={()=>onFilter(f)}>{w(en,zh)} <span>{tasks.filter(t=>taskFilter(t,day)===f).length}</span></button>
-  return <section className={'ledger '+(archive?'archive':'')} aria-label={w('Task ledger','任务簿')}>
+  const ledger=useRef<HTMLElement>(null), cornerGroup=useId()
+  const [firstTitle,setFirstTitle]=useState(''),[firstArea,setFirstArea]=useState<Area>('study')
+  const [firstError,setFirstError]=useState(''),[busy,setBusy]=useState(false)
+  const pending=useRef(false),[arrival,setArrival]=useState<Draft|null>(null)
+  const [query,setQuery]=useState(''),[requestedPage,setPage]=useState(0)
+  const list=useRef<HTMLDivElement>(null), search=useRef<HTMLInputElement>(null)
+  const locateRequest=useRef<string|null>(null), handledFocus=useRef(focusRow)
+  const restoring=useRef<{id:string; index:number}|null>(null)
+  const first=!!onFirstTask&&filter==='now'&&(tasks.length===0||firstTitle.length>0)
+  async function giveHome(event:FormEvent<HTMLFormElement>){
+    event.preventDefault()
+    if(!onFirstTask||pending.current||!firstTitle.trim())return
+    pending.current=true;setBusy(true);setFirstError('')
+    const draft={title:firstTitle.trim(),category:firstArea,planDate:day}
+    try{
+      const result=await onFirstTask(draft)
+      if(result===true){setFirstTitle('');setArrival(draft)}
+      else setFirstError(typeof result==='string'?result:w('Could not save your task. Your draft is here to retry.','任务未能保存。草稿仍在这里，可以重试。'))
+    }catch{setFirstError(w('Could not save your task. Your draft is here to retry.','任务未能保存。草稿仍在这里，可以重试。'))}
+    finally{pending.current=false;setBusy(false)}
+  }
+  useEffect(()=>{
+    if(!arrival||!selected)return
+    const task=tasks.find(t=>t.id===selected)
+    if(!task||task.title!==arrival.title||task.category!==arrival.category)return
+    const ghost=ledger.current?.closest('.workspace-grid')?.querySelector<HTMLButtonElement>(
+      '.room-picture [data-task-id="'+CSS.escape(selected)+'"] .spirit-target')
+    if(ghost){
+      const bounds=ghost.getBoundingClientRect()
+      if(bounds.top<0||bounds.bottom>window.innerHeight)ghost.closest('.room-picture')?.scrollIntoView({block:'center',behavior:'instant'})
+      ghost.focus({preventScroll:true})
+    }else refs.current.get(selected)?.focus()
+    setArrival(null)
+  },[arrival,selected,tasks])
+  const departures=useMemo(()=>new Map(filter==='now'?leaving.filter(f=>f.showInLedger).map(f=>[f.task.id,f]):[]),[filter,leaving])
+  const counts=useMemo(()=>{
+    const result:Record<Filter,number>={now:0,later:0,done:0,cancelled:0}
+    for(const task of tasks)result[taskFilter(task,day)]++
+    return result
+  },[tasks,day])
+  const ordered=useMemo(()=>tasks.filter(t=>taskFilter(t,day)===filter||(t.status==='done'&&departures.has(t.id)))
+    .sort((a,b)=>archive?(b.closedAt??0)-(a.closedAt??0):a.planDate.localeCompare(b.planDate)||a.createdAt-b.createdAt||a.id.localeCompare(b.id)),[tasks,day,filter,archive,departures])
+  const term=archive?searchText(query):''
+  const matches=useMemo(()=>term?ordered.filter(task=>searchText(task.title).includes(term)||
+    (task.id.startsWith('sample-')&&searchText(displayTitle(task,'zh')).includes(term))):ordered,[ordered,term])
+  const pageCount=Math.max(1,Math.ceil(matches.length/entriesPerPage))
+  const page=Math.min(requestedPage,pageCount-1)
+  const start=page*entriesPerPage
+  const visible=useMemo(()=>matches.slice(start,start+entriesPerPage),[matches,start])
+  useEffect(()=>{
+    setPage(0)
+    if(!archive)setQuery('')
+    restoring.current=null
+  },[filter,archive])
+  useEffect(()=>{if(requestedPage!==page)setPage(page)},[requestedPage,page])
+  useEffect(()=>{if(list.current)list.current.scrollTop=0},[filter,page,term])
+  // A room spirit may belong to a task several pages into the ledger.
+  const chosenIndex=selected?matches.findIndex(t=>t.id===selected):-1
+  useEffect(()=>{
+    const shouldFocus=focusRow!==handledFocus.current
+    handledFocus.current=focusRow
+    if(archive||!selected||chosenIndex<0){locateRequest.current=null;return}
+    if(shouldFocus)locateRequest.current=selected
+    setPage(Math.floor(chosenIndex/entriesPerPage))
+  },[archive,selected,chosenIndex,focusRow])
+  useEffect(()=>{
+    const id=locateRequest.current
+    if(!id)return
+    const node=refs.current.get(id)
+    if(!node)return
+    locateRequest.current=null
+    node.focus({preventScroll:true})
+    node.scrollIntoView({block:'nearest',behavior:'instant'})
+  },[page,visible,focusRow])
+  useEffect(()=>{
+    const receipt=restoring.current
+    if(!archive||!receipt||ordered.some(t=>t.id===receipt.id))return
+    restoring.current=null
+    if(document.activeElement!==document.body)return
+    const next=visible[Math.min(receipt.index,visible.length-1)]
+    const target=next?refs.current.get(next.id):search.current??ledger.current?.querySelector<HTMLButtonElement>('.ledger-tabs .active')
+    target?.focus({preventScroll:true})
+  },[ordered,visible,archive])
+  function changeQuery(text:string){restoring.current=null;setQuery(text);setPage(0)}
+  function goToPage(next:number){restoring.current=null;setPage(next)}
+  const tab=(f:Filter,en:string,zh:string)=><button aria-pressed={f===filter} className={f===filter?'active':''} onClick={()=>{setPage(0);restoring.current=null;onFilter(f)}}>{w(en,zh)} <span>{counts[f]}</span></button>
+  return <section ref={ledger} className={'ledger '+(archive?'archive':'')} aria-label={w('Task ledger','任务簿')}>
     <header className="ledger-heading"><div className="ledger-emblem">{archive?<Archive size={19}/>:<Feather size={21}/>}</div><h2>{archive?w('Room journal','小屋手记'):w('Task ledger','任务簿')}</h2></header>
     <div className="ledger-tabs">{archive?<>{tab('done','Completed','已完成')}{tab('cancelled','Cancelled','已取消')}</>:<>{tab('now','Current','当前')}{tab('later','Upcoming','未来')}</>}</div>
-    <div className="entry-list">
-      {visible.map(task=>{
+    {archive&&(ordered.length>0||query.length>0)&&<div className="journal-search">
+      <Search size={16} aria-hidden="true"/>
+      <input ref={search} type="search" aria-label={w('Search journal titles','搜索手记标题')} value={query}
+        placeholder={w('Search by task title','按任务标题搜索')} onChange={e=>changeQuery(e.target.value)}/>
+      {query.length>0&&<button aria-label={w('Clear search','清除搜索')} onClick={()=>{changeQuery('');search.current?.focus()}}><X size={15}/></button>}
+    </div>}
+    {first&&<form className="first-task" onSubmit={giveHome} aria-label={w('Your first task','第一件任务')}>
+      <label className="first-title">{w('What will you do today?','今天想完成哪件事？')}
+        <input value={firstTitle} required maxLength={140} autoComplete="off" enterKeyHint="go" disabled={busy}
+          onChange={e=>setFirstTitle(e.target.value)} placeholder={w('e.g. ','例如，')+w(...firstHints[firstArea].example)}/>
+      </label>
+      <fieldset className="first-corners" disabled={busy}><legend>{w('Choose its corner','选一个角落')}</legend>
+        <div>{areas.map(area=>{
+          const Icon=areaIcons[area]
+          return <label key={area} className={'cat-'+area+(firstArea===area?' picked':'')}>
+            <input type="radio" name={cornerGroup} value={area} checked={firstArea===area} onChange={()=>setFirstArea(area)}/>
+            <Icon size={15} aria-hidden="true"/>{w(...areaNames[area])}
+          </label>
+        })}</div>
+      </fieldset>
+      <p className="first-arrival-hint" aria-live="polite"><Feather size={13} aria-hidden="true"/>{w(...firstHints[firstArea].arrival)}</p>
+      {firstError&&<p className="error" role="alert">{firstError}</p>}
+      <button type="submit" className="primary wide" disabled={busy||!firstTitle.trim()}><Plus size={16}/>
+        {busy?w('Saving…','保存中…'):w('Add & meet my spirit','添加并见见幽灵')}
+      </button>
+    </form>}
+    <div className="entry-list" ref={list}>
+      {visible.map((task,index)=>{
         const departure=departures.get(task.id)
-        if(departure&&task.status==='done')return <FarewellRow key={departure.token} task={departure.task} locale={locale}/>
+        if(departure&&task.status==='done')return <FarewellRow key={departure.token} task={departure.task} locale={locale} seat={departure.seat}/>
         const I=areaIcons[task.category], title=displayTitle(task,locale),active=selected===task.id;return <article key={task.id} className={'entry '+(active?'chosen':'')} data-entry={task.id} data-category={task.category}>
         <div className="entry-line"><button className={'entry-main cat-'+task.category} ref={el=>{if(el)refs.current.set(task.id,el);else refs.current.delete(task.id)}} aria-pressed={active} aria-label={w('Select','选择')+' '+title} onClick={()=>onSelect(task.id)}>
           <span className="entry-icon"><I size={18}/></span><span className="entry-text"><strong>{title}</strong><small><span>{w(...areaNames[task.category])}</span><i>·</i><span className={task.planDate<day&&task.status==='open'?'older':''}>{dayLabel(task,day,locale)}</span></small></span>
-        </button>{task.status==='open'?<button className="complete-btn" type="button" title={w('Mark complete','标记完成')} aria-label={w('Complete','完成')+' '+title} onClick={()=>onStatus(task,'done')}><Circle size={21}/><Check className="check-hover" size={13}/></button>:<button className="complete-btn restore-btn" aria-label={w('Restore','恢复')+' '+title} onClick={()=>onStatus(task,'open')}><RotateCcw size={16}/></button>}</div>
-        {active&&<div className="entry-tools"><span title={task.planDate}><CalendarDays size={12}/>{formatDay(task.planDate,locale)}</span>{task.status==='open'&&<><button onClick={()=>onEdit(task)}><Pencil size={12}/>{w('Edit','编辑')}</button><button onClick={()=>onStatus(task,'cancelled')}><X size={13}/>{w('Cancel task','取消任务')}</button></>}</div>}
+        </button>{task.status==='open'?<button className="complete-btn" type="button" title={w('Mark complete','标记完成')} aria-label={w('Complete','完成')+' '+title} onClick={()=>onStatus(task,'done')}><Circle size={21}/><Check className="check-hover" size={13}/></button>:<button className="complete-btn restore-btn" aria-label={w('Restore','恢复')+' '+title} onClick={()=>{restoring.current={id:task.id,index};onStatus(task,'open')}}><RotateCcw size={16}/></button>}</div>
+        {active&&<div className="entry-tools"><span title={task.planDate}><CalendarDays size={12}/>{archive?w('Planned for ','计划日期 ')+task.planDate:formatDay(task.planDate,locale)}</span>{task.status==='open'&&<><button onClick={()=>onEdit(task)}><Pencil size={12}/>{w('Edit','编辑')}</button><button onClick={()=>onStatus(task,'cancelled')}><X size={13}/>{w('Cancel task','取消任务')}</button></>}</div>}
       </article>})}
-      {visible.length===0&&<div className="empty-list">{archive?<CheckCheck/>:<ListChecks/>}<h3>{filter==='now'?w('Nothing due today','今天的事情都理清了'):filter==='later'?w('No upcoming tasks','还没有未来任务'):w('No entries yet','还没有记录')}</h3><p>{filter==='now'?w('Add a task to give a spirit a home.','记下一件事，让一只幽灵住进小屋。'):filter==='later'?w('Tasks planned for another day appear here.','计划在以后处理的事会留在这里。'):w('Your room remembers what you close.','处理过的事都会收在手记里。')}</p></div>}
+      {visible.length===0&&!first&&<div className="empty-list">{term?<Search/>:archive?<CheckCheck/>:<ListChecks/>}
+        <h3>{term?w('No matching titles','没有匹配的标题'):filter==='now'?w('Nothing due today','今天的事情都理清了'):filter==='later'?w('No upcoming tasks','还没有未来任务'):w('No entries yet','还没有记录')}</h3>
+        <p>{term?w('Try another title or clear the search.','试试其他标题，或清除搜索。'):filter==='now'?w('Add a task to give a spirit a home.','记下一件事，让一只幽灵住进小屋。'):filter==='later'?w('Tasks planned for another day appear here.','计划在以后处理的事会留在这里。'):w('Your room remembers what you close.','处理过的事都会收在手记里。')}</p></div>}
     </div>
-    {!archive&&<div className="ledger-foot"><button className="primary wide" onClick={onAdd}><Plus size={17}/>{w('Add a task','添加任务')}</button></div>}
+    {((archive&&(matches.length>0||term))||pageCount>1)&&<div className="journal-pages">
+      <span role="status" aria-live="polite">{matches.length>entriesPerPage
+        ?w((start+1)+'–'+(start+visible.length)+' of '+matches.length,(start+1)+'–'+(start+visible.length)+' / '+matches.length+' 条')
+        :w(matches.length+(term?(matches.length===1?' match':' matches'):(matches.length===1?' entry':' entries')),matches.length+' 条'+(term?'匹配结果':'记录'))}</span>
+      {pageCount>1&&<nav aria-label={archive?w('Journal pages','手记翻页'):w('Task pages','任务翻页')}><button disabled={page===0} aria-label={archive?w('Previous journal page','手记上一页'):w('Previous task page','任务上一页')} onClick={()=>goToPage(page-1)}><ChevronLeft size={16}/></button>
+        <span>{page+1} / {pageCount}</span><button disabled={page===pageCount-1} aria-label={archive?w('Next journal page','手记下一页'):w('Next task page','任务下一页')} onClick={()=>goToPage(page+1)}><ChevronRight size={16}/></button></nav>}
+    </div>}
+    {!archive&&<div className={first?'first-alternative':'ledger-foot'}>
+      {first&&<span><CalendarDays size={13}/>{w('Planning ahead?','想安排未来的事？')}</span>}
+      <button className={first?'first-full-editor':'primary wide'} onClick={onAdd}><Plus size={first?13:17}/>{w('Add a task','添加任务')}</button>
+    </div>}
   </section>
 }

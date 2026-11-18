@@ -1,0 +1,18 @@
+.focus-candle {
+  display:grid;grid-template-columns:68px minmax(0,1fr) auto;align-items:center;gap:13px;
+  margin-top:14px;padding:14px 18px 14px 12px;border:1px solid #6e6952;border-radius:12px;
+  color:#f4ecd5;background:linear-gradient(110deg,#454c3c,#303b36 60%,#293430);
+  scroll-margin-block:18px;box-shadow:0 3px 10px #3c3c2510;
+}
+.focus-art {width:68px;aspect-ratio:72/84}
+.wax-candle {width:100%;height:100%;overflow:visible;display:block}
+.focus-details {min-width:0}.focus-details h2 {font:400 22px/1.15 var(--serif);margin:4px 0;overflow-wrap:anywhere}
+.focus-label {font-weight:500;font-size:11px;line-height:1.4;color:#e1c792}.focus-details p {font-size:12px;margin:3px 0}
+.focus-time {font:500 15px/1 var(--mono);font-variant-numeric:tabular-nums;color:#f6dfae}
+.focus-actions {display:grid;justify-items:center;gap:5px}.focus-actions button{display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.focus-finish{background:#f2e5c3;border:1px solid #d0bd91;border-radius:7px;padding:7px 10px;color:#344037;font-size:12px;font-weight:600}
+.focus-small{display:flex;align-items:center;gap:7px}.focus-small button{color:#f1e6ca;font-size:11px;min-height:28px;padding:2px}
+.focus-small button:hover{text-decoration:underline}
+.spirit-candle{position:absolute;z-index:3;width:4.6%;height:10%;pointer-events:none;transform:translate(53%,7%)}
+@media(max-width:760px){.focus-candle{grid-column:1;grid-row:2;margin-top:0}.workspace-grid:has(.focus-candle) .ledger-column{grid-row:3}.workspace-grid:has(.focus-candle) .demo-tools{grid-row:4}}
+@media(max-width:520px){.focus-candle{grid-template-columns:45px minmax(0,1fr);gap:5px 10px;padding:9px 12px}.focus-art{width:45px}.focus-details h2{font-size:19px}.focus-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:14px}.focus-small button{min-height:34px}}

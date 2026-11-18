@@ -1,0 +1,23 @@
+.room-backdrop, .room-backdrop > img, .interior-layers {
+  position: absolute;
+  inset: 0;
+  display: block;
+  height: 100%;
+  width: 100%;
+}
+.room-backdrop { user-select: none; }
+.decor-preview { touch-action: pan-y pinch-zoom; }
+.interior-layers { overflow: hidden; pointer-events: none; }
+.furniture-grip { pointer-events: all; cursor: grab; touch-action: none; }
+.furniture-grip:active { cursor: grabbing; }
+.picture-actions { display: flex; align-items: center; gap: 6px; pointer-events: auto; }
+.picture-expand.room-decorate {
+  width: auto;
+  border-radius: 20px;
+  gap: 6px;
+  padding: 0 11px;
+  font: 600 12px/1 var(--sans, sans-serif);
+}
+@media (max-width: 760px) {
+  .picture-expand.room-decorate { padding: 0 8px; font-size: 11px; }
+}

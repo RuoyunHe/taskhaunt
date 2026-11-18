@@ -191,7 +191,7 @@ describe('compatibility', () => {
     expect(room.tasks).toEqual(snapshot)
     expect(room.seats).toEqual({t: {area: 'study', seat: 0}})
     const backup = exportRoom(room)
-    expect(Object.keys(backup).sort()).toEqual(['schemaVersion', 'tasks', 'timeZone'])
+    expect(Object.keys(backup).sort()).toEqual(['decor', 'schemaVersion', 'tasks', 'timeZone'])
     expect(readBackup(JSON.parse(JSON.stringify(backup)))).toEqual(snapshot)
   })
   it('seatRoom returns the same object when nothing changed', () => {
@@ -203,6 +203,29 @@ describe('compatibility', () => {
 })
 
 describe('reseat around room edits', () => {
+  it.each(['done','cancelled'] as const)('does not reserve a remembered future seat when a %s write crosses midnight', status => {
+    const midnight = Date.parse(tomorrow + 'T00:00:00+08:00')
+    const original = build(['moved',desk('Moved',today)],['first',desk('First tomorrow',tomorrow)],['second',desk('Second tomorrow',tomorrow)])
+    let room = seatRoom<SeatedRoom>({space:'personal',tasks:original},today,midnight-10_000)
+    room = reseat(room,today,r=>({...r,tasks:editTask(r.tasks,'moved',desk('Moved',tomorrow),midnight-8_000)}),midnight-8_000)
+    expect(room.seats?.moved).toEqual({area:'study',seat:0})
+
+    const saved = reseat(room,tomorrow,r=>({...r,tasks:setStatus(r.tasks,'moved',status,midnight-3_000)}),midnight+1_000,today)
+    const projection = projectSeats(saved.tasks,tomorrow,reload(saved.seats!),midnight+1_000)
+    expect(projection.reserved).toHaveLength(0)
+    expect(projection.seated.map(s=>s.task.id).sort()).toEqual(['first','second'])
+    expect(projection.overflow.study).toHaveLength(0)
+  })
+  it('retains a real farewell and undo seat when an already-visible task closes across midnight',()=>{
+    const midnight = Date.parse(tomorrow + 'T00:00:00+08:00')
+    const tasks = build(['here',desk('Here',today)],['other',desk('Other',today)],['new',desk('New tomorrow',tomorrow)])
+    const room = seatRoom<SeatedRoom>({space:'personal',tasks},today,midnight-5_000)
+    const saved = reseat(room,tomorrow,r=>({...r,tasks:setStatus(r.tasks,'here','done',midnight-3_000)}),midnight+1_000,today)
+    const projection = projectSeats(saved.tasks,tomorrow,saved.seats,midnight+1_000)
+    expect(projection.reserved.map(s=>[s.task.id,s.seat])).toEqual([['here',0]])
+    expect(seats(projection)).toEqual({other:'study:1'})
+    expect(projection.overflow.study.map(t=>t.id)).toEqual(['new'])
+  })
   it('reproduces the bug flow through storage-style edits and keeps seats across a day change', () => {
     let room: SeatedRoom = {space: 'personal', tasks: []}
     const add = (id: string, d: Draft, at: number) => {

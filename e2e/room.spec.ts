@@ -36,6 +36,7 @@ test('P04 P05 P07: only A settles, restore after farewell, both survive reload',
 })
 test('P06 P11: double complete and undo during animation leave exactly one original',async({page})=>{
   await button(page,'Eight tasks').click()
+  await expect(count(page)).toHaveText('8')
   await button(page,'Complete '+title).evaluate(el=>{(el as HTMLButtonElement).click();(el as HTMLButtonElement).click()})
   await expect(count(page)).toHaveText('7');await button(page,'Undo').click()
   await expect(count(page)).toHaveText('8')

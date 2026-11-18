@@ -1,0 +1,100 @@
+.room-picture .spirit-anchor.right-spirit .ghost-body {
+  transform: none;
+}
+
+.entry-farewell .farewell-medallion .ghost-body {
+  animation: book-closes var(--farewell) ease-in-out both;
+}
+
+.entry-farewell .farewell-medallion .ghost-wave {
+  display: block;
+  transform-origin: 50% 80%;
+  animation: ledger-wave var(--farewell) ease-out both;
+}
+
+@keyframes ledger-wave {
+  0%, 14% { opacity: 0; }
+  32% { opacity: 1; transform: rotate(-3deg); }
+  54% { opacity: 1; transform: translateY(-3%) rotate(4deg); }
+  82%, 100% { opacity: 1; transform: none; }
+}
+
+.spirit-notes .notes-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 8px;
+}
+
+.spirit-notes .focus-note,
+.spirit-notes .locate-note {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 34px;
+}
+
+.spirit-notes .focus-note {
+  border-radius: 5px;
+  padding: 2px 7px;
+  margin-left: -4px;
+  font-size: 11.5px;
+  font-weight: 650;
+  color: #795830;
+}
+
+.spirit-notes .focus-note:hover {
+  background: #e9dfc6;
+}
+
+@media (max-width: 760px) {
+  .ledger-column .spirit-notes {
+    display: block;
+    padding: 9px 14px 6px;
+  }
+
+  .spirit-notes .notes-head button {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .spirit-notes .notes-body {
+    margin-top: 0;
+    margin-bottom: 2px;
+  }
+
+  .spirit-notes .notes-actions button {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-picture .spirit-art,
+  .room-picture .keepsake,
+  .room-picture .is-leaving .ghost-body,
+  .room-picture .is-leaving .ghost-wave,
+  .entry-farewell .farewell-medallion .ghost-body,
+  .entry-farewell .farewell-medallion .ghost-wave {
+    animation: none !important;
+  }
+
+  .room-picture .is-leaving .spirit-art,
+  .entry-farewell .farewell-medallion .ghost-wave {
+    display: block;
+  }
+
+  .room-picture .is-leaving .ghost-body,
+  .room-picture .is-leaving .keepsake,
+  .entry-farewell .farewell-medallion .ghost-body,
+  .entry-farewell .farewell-medallion .keepsake {
+    opacity: 0;
+  }
+
+  .room-picture .is-leaving .ghost-wave,
+  .entry-farewell .farewell-medallion .ghost-wave {
+    opacity: 1;
+    transform: none;
+  }
+}

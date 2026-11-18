@@ -1,3 +1,6 @@
+import {defaultDecor, readDecor, type RoomDecor} from './decor'
+import type {FocusSession} from './focus'
+
 export const areas = ['study', 'home', 'letters', 'keepsakes'] as const
 export type Area = typeof areas[number]
 export type Status = 'open' | 'done' | 'cancelled'
@@ -18,10 +21,14 @@ export interface Task {
   closedAt: number | null
   slot: number
   seed: number
+  editOperations?: Partial<Record<keyof Draft,string>>
 }
 export interface Room {
   space: Space
+  historyId?: string
   tasks: Task[]
+  decor?: RoomDecor
+  focus?: FocusSession
   // Only example rooms have demo settings. Real rooms always follow the local day.
   demo?: { day: string; scene: Scene; appearance: 'auto' | Weather; customized?: boolean }
 }
@@ -114,15 +121,20 @@ export function dayForRoom(room:Room,realDay:string) {
   return room.space==='demo' && room.demo ? room.demo.day:realDay
 }
 
-interface Backup {schemaVersion:1; timeZone:typeof zone; tasks:Task[]}
+interface Backup {schemaVersion:1; timeZone:typeof zone; tasks:Task[]; decor?:RoomDecor}
 export function exportRoom(room:Room):Backup {
-  return {schemaVersion:1,timeZone:zone,tasks:room.tasks.map(task=>{
-    const {statusOperation: _localOperation, ...portable} = task as Task & {statusOperation?:string}
+  return {schemaVersion:1,timeZone:zone,decor:{...(room.decor??defaultDecor)},tasks:room.tasks.map(task=>{
+    const {statusOperation: _localOperation, editOperations: _localEdits, ...portable} = task as Task & {statusOperation?:string}
     return portable
   })}
 }
 function timestamp(n:unknown): n is number {
   return typeof n==='number' && Number.isSafeInteger(n) && n>=0 && n<=8_640_000_000_000_000
+}
+export function readRoomBackup(value:unknown):Pick<Room,'tasks'|'decor'> {
+  const tasks=readBackup(value)
+  if(value && typeof value==='object' && 'decor' in value) return {tasks,decor:readDecor(value.decor)}
+  return {tasks}
 }
 export function readBackup(value:unknown):Task[] {
   const invalid=():never=>{throw new Error('invalid-backup')}

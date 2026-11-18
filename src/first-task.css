@@ -1,0 +1,100 @@
+.first-task {
+  display: grid;
+  gap: 13px;
+  padding: 17px 20px 3px;
+}
+.first-title {
+  display: grid;
+  gap: 8px;
+  color: var(--ink);
+  font: 400 23px/1.2 var(--serif);
+  letter-spacing: -.03em;
+}
+.first-title input {
+  min-width: 0;
+  width: 100%;
+  min-height: 41px;
+  border: 1px solid #bdc4ad;
+  border-radius: 6px;
+  padding: 9px 11px;
+  background: #fffef8;
+  color: var(--ink);
+  font: 400 14px/1.4 'DM Sans Variable', 'Microsoft YaHei', sans-serif;
+  letter-spacing: normal;
+}
+.first-title input::placeholder { color: #72796a; }
+.first-corners { min-width: 0; padding: 0; margin: 0; border: 0; }
+.first-corners legend {
+  margin: 0 0 6px;
+  padding: 0;
+  color: #566650;
+  font-size: 12px;
+  font-weight: 600;
+}
+.first-corners > div { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.first-corners label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 1px solid #d4d2c1;
+  border-radius: 6px;
+  color: #5b6958;
+  background: #faf8ef;
+  font-size: 12px;
+  line-height: 1.3;
+  cursor: pointer;
+}
+.first-corners label:hover { border-color: #9eab91; }
+.first-corners label.picked { color: #2f4d32; background: #e9efdf; border-color: #a2b496; }
+.first-corners label:focus-within { outline: 2px solid #ac783a; outline-offset: 2px; }
+.first-corners input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.first-arrival-hint, .first-alternative > span, .first-full-editor {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.first-arrival-hint {
+  margin: -3px 0 0;
+  color: #5e6b58;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.first-arrival-hint svg { flex-shrink: 0; }
+.first-alternative {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  margin: 0 20px;
+  border-top: 1px dashed var(--line);
+  padding: 6px 0;
+  color: #687264;
+  font-size: 11px;
+}
+.first-full-editor {
+  min-height: 33px;
+  padding: 0;
+  color: #37543e;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+@media (max-width: 760px) {
+  .first-task { padding-inline: 16px; gap: 12px; }
+  .first-title input { font-size: 16px; }
+  .first-corners label { min-height: 39px; }
+  .first-alternative { margin-inline: 16px; }
+}

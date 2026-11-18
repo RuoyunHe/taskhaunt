@@ -22,6 +22,10 @@ Kiro produced the original file-edit hook alongside the calendar tests. The IDE 
 
 We checked the replacement against the standalone hook-file schema bundled with Kiro IDE 1.4.215 and tested the filename matcher against four intended paths and five unrelated paths. Running the configured command separately passed all 24 tests, including 17 seating cases. A live IDE save-triggered execution has yet to be observed for this revision.
 
+During later release testing, we held a browser database write across Singapore midnight. A future task completed before midnight could occupy another task's place after midnight if the write was delayed. The team added three seating tests and corrected the integration to capture when the user acted. The original Kiro seating suite contained 17 cases. The current suite contains 20.
+
+The later room interiors, furniture editor, focus candle, first-task entry, searchable journal and portrait revisions were implemented in the Codex workspace.
+
 ## A separate storage fix
 
 Advancing the demo calendar could create a fixture whose synthetic creation timestamp was later than its real edit timestamp. Its exported backup then failed validation. We bounded the creation timestamp to the real save clock, kept the planned date on the simulated calendar and added a storage regression. [Storage tests](../tests/storage.test.ts)

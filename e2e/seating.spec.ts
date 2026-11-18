@@ -94,13 +94,56 @@ test('a remembered future seat cannot become a phantom reservation at midnight',
   await add(page,'Tomorrow A',tomorrow)
   await add(page,'Tomorrow B',tomorrow)
   await expect(count(page)).toHaveText('0')
-  await page.clock.setSystemTime(new Date(today+'T15:59:57Z'))
-  await button(page,'Complete Rescheduled').click()
-  await page.clock.fastForward(4000)
+  // Hold a real IndexedDB writer so the click is handled on the first day
+  // but TaskHaunt can only read and update its records after midnight.
+  await page.clock.pauseAt(new Date(today+'T15:59:57Z'))
+  await page.evaluate(()=>new Promise<void>((resolve,reject)=>{
+    const open=indexedDB.open('TaskHaunt-Rooms-v1')
+    open.onerror=()=>reject(open.error)
+    open.onsuccess=()=>{
+      const db=open.result
+      const tx=db.transaction('rooms','readwrite')
+      const rooms=tx.objectStore('rooms')
+      let hold=true
+      window.addEventListener('release-test-room-writer',()=>{hold=false},{once:true})
+      tx.oncomplete=()=>db.close()
+      tx.onerror=()=>{db.close();reject(tx.error)}
+      function keepAlive(){
+        rooms.get('personal').onsuccess=()=>{
+          resolve()
+          if(hold)keepAlive()
+        }
+      }
+      keepAlive()
+    }
+  }))
+  try {
+    await button(page,'Complete Rescheduled').click()
+    await page.clock.fastForward(4000)
+  } finally {
+    await page.evaluate(()=>window.dispatchEvent(new Event('release-test-room-writer')))
+  }
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')))
   await expect(count(page)).toHaveText('2')
   await expect(seats(page)).toHaveCount(2)
   await expect(page.locator('.overflow-controls')).toHaveCount(0)
+  await page.reload()
+  await expect(ghost(page,'Tomorrow A')).toHaveCount(1)
+  await expect(ghost(page,'Tomorrow B')).toHaveCount(1)
+  const closedAt=await page.evaluate(()=>new Promise<number>((resolve,reject)=>{
+    const open=indexedDB.open('TaskHaunt-Rooms-v1')
+    open.onerror=()=>reject(open.error)
+    open.onsuccess=()=>{
+      const db=open.result
+      const read=db.transaction('rooms').objectStore('rooms').get('personal')
+      read.onsuccess=()=>{
+        db.close()
+        resolve(read.result.tasks.find((t:{title:string})=>t.title==='Rescheduled').closedAt)
+      }
+      read.onerror=()=>{db.close();reject(read.error)}
+    }
+  }))
+  expect(closedAt).toBe(Date.parse(today+'T15:59:57Z'))
 })
 
 test('existing records with future tasks in legacy slots zero and one are repaired on open',async({page})=>{
@@ -128,4 +171,29 @@ test('existing records with future tasks in legacy slots zero and one are repair
   await button(page,'Journal').click()
   await button(page,'Restore Old current').click()
   await expect(ghost(page,'Old current')).toHaveAttribute('data-slot','0')
+})
+
+test('restoring a fresh backup releases the old farewell seat immediately',async({page})=>{
+  await add(page,'Finished book',today)
+  await add(page,'Right book',today)
+  await add(page,'Waiting book',today)
+  await page.clock.pauseAt(new Date(today+'T15:56:00Z'))
+  await button(page,'Complete Finished book').click()
+  await expect(count(page)).toHaveText('2')
+  await expect(seats(page)).toHaveCount(1)
+  await expect(button(page,'+1 Writing desk')).toBeVisible()
+  await button(page,'Room backup').click()
+  const download=page.waitForEvent('download')
+  await button(page,'Export JSON backup').click()
+  const file=await (await download).path()
+  await page.locator('input[type=file]').setInputFiles(file!)
+  await button(page,'Replace and restore').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(ghost(page,'Right book')).toHaveAttribute('data-slot','1')
+  await expect(ghost(page,'Waiting book')).toHaveAttribute('data-slot','0')
+  await expect(page.locator('.overflow-controls')).toHaveCount(0)
+  await expect(page.locator('.is-leaving')).toHaveCount(0)
+  await expect(button(page,'Undo')).toHaveCount(0)
+  await page.reload()
+  await expect(seats(page)).toHaveCount(2)
 })

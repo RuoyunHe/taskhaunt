@@ -1,0 +1,246 @@
+dialog[open]:has(.decor-editor) {
+  display: flex;
+  flex-direction: column;
+  width: min(900px, calc(100vw - 36px));
+  max-width: none;
+  max-height: min(94dvh, 860px);
+  padding: 0;
+  overflow: hidden;
+}
+dialog:has(.decor-editor) > .modal-head { flex: none; }
+.decor-editor { display: flex; flex-direction: column; min-height: 0; margin: 0; }
+.decor-scroll { overflow: auto; min-height: 0; overscroll-behavior: contain; }
+.decor-layout { display: grid; grid-template-columns: 1.4fr 1fr; }
+.decor-theme-panel { padding: 20px; min-width: 0; }
+.decor-preview {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  aspect-ratio: 1000 / 560;
+  overflow: hidden;
+  border: 1px solid #84765c;
+  border-radius: 8px;
+  background: #53483b;
+}
+.decor-drag-hint {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: #5b695c;
+  font-size: 11.5px;
+  line-height: 1.45;
+  margin: 7px 0 17px;
+}
+.decor-drag-hint svg { flex-shrink: 0; }
+.decor-editor fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.decor-options legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font: 400 22px/1.2 var(--serif);
+  color: var(--ink);
+  letter-spacing: -.025em;
+}
+.decor-themes { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
+.decor-theme, .decor-material, .decor-positions label {
+  position: relative;
+  cursor: pointer;
+  color: var(--ink);
+  user-select: none;
+  touch-action: manipulation;
+}
+.decor-editor input[type="radio"] {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.decor-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.decor-theme {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid #d1cebf;
+  border-radius: 6px;
+  background: #fffdf5;
+}
+.decor-theme:hover, .decor-material:hover { border-color: #9b9f86; }
+.decor-theme.is-picked, .decor-material.is-picked {
+  border-color: #4b684f;
+  box-shadow: inset 0 0 0 1px #4b684f;
+  background: #edf0e1;
+}
+.decor-theme:focus-within, .decor-material:focus-within, .decor-positions label:focus-within {
+  outline: 2px solid #a46821;
+  outline-offset: 2px;
+}
+.decor-theme-band {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  min-height: 36px;
+  margin: 2px 2px 0;
+  border-radius: 4px 4px 1px 1px;
+  color: #ffedc1;
+}
+.theme-lamplight .decor-theme-band {
+  background: radial-gradient(ellipse at 50% 112%,#d9ad67 2%,#9a784f 44%,#625244 100%);
+}
+.theme-conservatory .decor-theme-band {
+  color: #e2f0ca;
+  background: repeating-linear-gradient(69deg,transparent 0 23px,#d1e4c124 24px 25px),linear-gradient(110deg,#344e42,#73907d);
+}
+.theme-observatory .decor-theme-band {
+  color: #f9eab5;
+  background: radial-gradient(circle at 22% 42%,#eed698 0 1px,transparent 1.5px),radial-gradient(circle at 81% 62%,#f4e8c9 0 1px,transparent 1.5px),linear-gradient(115deg,#384159,#676177);
+}
+.decor-theme-band .decor-theme-check {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  height: 14px;
+  width: 14px;
+  padding: 1px;
+  border-radius: 50%;
+  color: #354e3a;
+  background: #f8f5df;
+}
+.decor-theme-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 4px;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 570;
+  line-height: 1.2;
+}
+.decor-furnishings {
+  min-width: 0;
+  padding: 20px;
+  background: #f6f3e7;
+  border-left: 1px solid var(--line);
+}
+.decor-furniture + .decor-furniture {
+  margin-top: 16px;
+  padding-top: 15px;
+  border-top: 1px dashed #d3d0bb;
+}
+.decor-materials { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; }
+.decor-material {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  justify-content: center;
+  min-height: 54px;
+  padding: 6px 1px;
+  background: #fffdf4;
+  border: 1px solid #d3cfbd;
+  border-radius: 6px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.2;
+}
+.decor-sample { position: relative; display: grid; place-items: center; width: 33px; height: 18px; }
+.decor-sample span { display: block; }
+.sample-rug span { width: 30px; height: 15px; border: 2px double #7d6049; border-radius: 50%; }
+.sample-rug.material-heirloom span {
+  background: repeating-radial-gradient(ellipse,#d5ad76 0 2px,#925f62 3px 5px,#ddbd8d 6px 7px);
+}
+.sample-rug.material-botanical span {
+  border-color: #688267;
+  background: repeating-linear-gradient(56deg,#6c8c6d 0 4px,#b4b487 4px 6px,#d9d5a9 7px);
+}
+.sample-rug.material-celestial span {
+  border-color: #696778;
+  background: radial-gradient(circle at 50% 45%,#e5d491 0 2px,transparent 2.4px),radial-gradient(circle at 22% 70%,#e5d491 0 1px,transparent 1.2px),#72718b;
+}
+.sample-stool span { width: 23px; height: 9px; margin-top: -6px; border: 1px solid #7f684f; border-radius: 50%; background: #b08b62; }
+.sample-stool:not(.material-none)::before, .sample-stool:not(.material-none)::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  top: 9px;
+  width: 3px;
+  height: 8px;
+  border-radius: 0 0 1px 1px;
+  background: #886d50;
+}
+.sample-stool:not(.material-none)::before { left: 8px; transform: rotate(9deg); }
+.sample-stool:not(.material-none)::after { right: 8px; transform: rotate(-9deg); }
+.sample-stool.material-velvet span { height: 10px; border-color: #725669; background: linear-gradient(#b59aac,#805c73); }
+.sample-stool.material-cane span { background: repeating-linear-gradient(45deg,#cfbb86 0 2px,#ab8d5e 2px 3px); }
+.material-none { color: #8c917f; }
+.decor-editor .decor-position-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 6px;
+  margin-top: 9px;
+}
+.decor-position-caption { font-size: 11px; color: #5f6c5d; }
+.decor-positions { display: inline-flex; background: #e9e8d9; border: 1px solid #cecfbc; border-radius: 5px; padding: 2px; }
+.decor-positions label { padding: 5px 9px; font-size: 11px; line-height: 1.2; border: 1px solid transparent; border-radius: 3px; }
+.decor-positions .is-picked { background: #fffcef; border-color: #b7c0a6; font-weight: 600; }
+.decor-footer {
+  display: flex;
+  flex: none;
+  gap: 7px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+  padding: 12px 20px;
+}
+.decor-reset { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 0; margin-right: auto; color: #5c6b59; font-size: 12px; }
+.decor-reset:hover { text-decoration: underline; text-underline-offset: 3px; }
+.decor-error { padding: 7px 20px; color: #8b4236; font-size: 13px; }
+
+@media (max-width: 680px) {
+  dialog[open]:has(.decor-editor) { width: min(475px,calc(100vw - 18px)); max-height: 95dvh; }
+  .decor-layout { display: block; }
+  .decor-theme-panel { padding: 13px 15px; }
+  .decor-furnishings { padding: 12px 15px; border-left: 0; border-top: 1px dashed var(--line); }
+  .decor-options legend { font-size: 20px; }
+  .decor-drag-hint { margin: 6px 0 11px; }
+  .decor-theme-band { min-height: 31px; }
+  .decor-furniture + .decor-furniture { padding-top: 12px; margin-top: 11px; }
+  .decor-positions label { min-width: 46px; text-align: center; padding-block: 8px; }
+  .decor-footer { padding: 9px 12px; gap: 5px; }
+  .decor-footer .primary, .decor-footer .secondary { padding: 7px 9px; font-size: 12px; }
+  .decor-reset { font-size: 11.5px; gap: 3px; }
+  .decor-error { padding: 6px 15px; }
+}
+@media (max-height: 430px) {
+  dialog:has(.decor-editor) > .modal-head { padding-block: 7px; }
+  .decor-footer { padding-block: 5px; }
+}
+@media (max-width: 680px) and (min-height: 560px) {
+  .decor-theme-panel { display: contents; }
+  .decor-layout { padding-top: 10px; }
+  .decor-preview {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    width: calc(100% - 30px);
+    margin-inline: 15px;
+    box-shadow: 0 2px 0 var(--paper);
+  }
+  .decor-scroll { scroll-padding-top: clamp(155px, 52vw, 256px); }
+  .decor-drag-hint { margin-left: 15px; margin-right: 15px; }
+  .decor-editor .decor-theme-options { margin: 0 15px 13px; }
+}

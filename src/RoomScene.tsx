@@ -3,17 +3,20 @@ import { Armchair, BookOpen, Box, ChevronRight, CloudMoon, Feather, House, Mail,
 import { age, areas, displayTitle, type Area, type Locale, type Task, type Weather } from './model'
 import { areaNames, weatherNames, words } from './words'
 import { atmosphere } from './weather'
-import {spriteFor} from './SpiritNotes'
+import {describeSpirit,SpiritPortrait} from './SpiritNotes'
 import {type SeatProjection} from './seating'
 import './room-feedback.css'
+import {RoomBackdrop} from './RoomBackdrop'
+import type {RoomDecor} from './decor'
+import {type FocusSession} from './focus'
+import {SceneCandle} from './FocusCandle'
 
 export const areaIcons={study:BookOpen,home:Armchair,letters:Mail,keepsakes:Box}
 const anchors:Record<Area,[number,number][]>={study:[[235,268],[357,283]],home:[[121,376],[240,405]],letters:[[633,218],[741,237]],keepsakes:[[776,375],[865,399]]}
 const weatherIcons={quiet:Moon,stirring:Wind,haunted:CloudMoon}
-const sprite=import.meta.env.BASE_URL+'art/spirits.svg'
 const paperColors:Record<Area,string>={study:'#e7d4ac',home:'#c8c1d1',letters:'#dcc59f',keepsakes:'#dab26b'}
 
-export interface Farewell {task:Task; token:number; showInLedger:boolean}
+export interface Farewell {task:Task; token:number; showInLedger:boolean; seat?:number}
 
 // Decide while the live spirit is still in the room, before the save removes it.
 export function needsLedgerFarewell(id:string):boolean {
@@ -25,6 +28,8 @@ export function needsLedgerFarewell(id:string):boolean {
   return !element || !target.contains(element)
 }
 interface Props {
+  decor:RoomDecor; onDecorate:()=>void
+  focus?:FocusSession
   tasks:Task[]; projection:SeatProjection; leaving:Farewell[]; selected:string|null; day:string; locale:Locale; weather:Weather; done:number;
   onSelect:(id:string)=>void; onMore:(area:Area)=>void
 }
@@ -47,11 +52,10 @@ function Prop({task,index}:{task:Task;index:number}){
     <><path fill={color} d="M15 8a4 4 0 1 0 0-1l6 7-2 3-2-2-2 2-1-2 2-2Z"/><circle cx="11" cy="7" r="1" /></>}
   </svg>
 }
-export function SpiritArtwork({task,leaving}:{task:Task;leaving:boolean}){
-  const glyph=spriteFor(task)
+export function SpiritArtwork({task,leaving,seat}:{task:Task;leaving:boolean;seat?:number}){
   return <div className="spirit-art" aria-hidden="true">
-    <svg className="ghost-body" viewBox="0 0 110 110"><use href={sprite+'#'+glyph}/></svg>
-    {leaving&&<svg className="ghost-wave" viewBox="0 0 110 110"><use href={sprite+'#'+(glyph==='study'?'farewell':glyph)}/></svg>}
+    <SpiritPortrait className="ghost-body" task={task} seat={seat}/>
+    {leaving&&<SpiritPortrait className="ghost-wave" task={task} seat={seat} farewell/>}
     <Prop task={task} index={0}/><Prop task={task} index={1}/>
   </div>
 }
@@ -64,13 +68,13 @@ function Spirit({task,seat,leaving,selected,day,locale,onSelect}:{task:Task;seat
   return <div className={['spirit-anchor',selected?'is-selected':'',leaving?'is-leaving':'',days?'is-lingering':'',seat%2?'right-spirit':'left-spirit'].join(' ')} style={style}
     data-task-id={task.id} data-slot={seat} data-area={task.category} data-leaving={leaving}>
     <span className="local-halo"/>{days>0&&<span className={'age-trace '+(days>=3?'deep':'')} aria-hidden="true"/>}
-    <SpiritArtwork task={task} leaving={leaving}/>
-    {!leaving&&<button className="spirit-target" aria-label={w('Find task','定位任务')+' · '+title} title={title} aria-pressed={selected} onClick={()=>onSelect(task.id)}>
+    <SpiritArtwork task={task} leaving={leaving} seat={seat}/>
+    {!leaving&&<button className="spirit-target" aria-label={w('Find task','定位任务')+' · '+title} aria-description={describeSpirit(task,locale,seat)} title={title} aria-pressed={selected} onClick={()=>onSelect(task.id)}>
       <span className="spirit-tag">{title}</span>
     </button>}
   </div>
 }
-export function RoomScene({tasks,projection,leaving,selected,day,locale,weather,done,onSelect,onMore}:Props){
+export function RoomScene({tasks,projection,leaving,selected,day,locale,weather,done,onSelect,onMore,decor,onDecorate,focus}:Props){
   const [expanded,setExpanded]=useState(false)
   const dialog=useRef<HTMLDialogElement>(null)
   const card=useRef<HTMLElement>(null)
@@ -98,10 +102,13 @@ export function RoomScene({tasks,projection,leaving,selected,day,locale,weather,
   const lingering=tasks.filter(t=>t.planDate<day).length
   const hidden=areas.map(area=>({area,count:projection.overflow[area].length})).filter(x=>x.count>0)
   const selectedTask=tasks.find(t=>t.id===selected)
+  const candleSeat=focus&&projection.seated.find(s=>s.task.id===focus.taskId)
+  const candleAnchor=candleSeat&&anchors[candleSeat.area][candleSeat.seat]
   const picture=<>
     <div className={'room-picture weather-'+weather} data-weather={weather}>
-      <img className="room-engraving" src={import.meta.env.BASE_URL+'art/room.svg'} width="1000" height="560" alt={w('A lamplit cottage, with a writing desk, tall arched window and keepsake chest.','灯火温暖的小屋，里面有书桌、拱窗和储物箱。')}/>
+      <RoomBackdrop decor={decor} locale={locale}/>
       <span className="atmosphere-wash"/><Threads weather={weather}/>
+      {focus&&candleAnchor&&<span className="spirit-candle" aria-hidden="true" style={{left:candleAnchor[0]/10+'%',top:candleAnchor[1]/5.6+'%'}}><SceneCandle session={focus}/></span>}
       {areas.map(area=>{
         const active=tasks.filter(t=>t.category===area)
         if(!active.length) return null
@@ -114,11 +121,13 @@ export function RoomScene({tasks,projection,leaving,selected,day,locale,weather,
         return farewell&&<Spirit key={task.id+'-'+farewell.token} task={farewell.task} seat={seat} leaving selected={false} day={day} locale={locale} onSelect={onSelect}/>
       })}
       <div className="picture-top"><span className="weather-pill"><WeatherIcon size={14}/>{w(...weatherNames[weather])}</span>
+        <div className="picture-actions">
+        {!expanded&&<button className="picture-expand room-decorate" aria-label={w('Decorate room','装饰小屋')} onClick={onDecorate}><Armchair size={16}/>{w('Decorate','布置')}</button>}
         <button ref={expandButton} className="picture-expand" autoFocus={expanded} aria-label={expanded?w('Close enlarged room','关闭大图'):w('Enlarge room','放大小屋')} onClick={()=>{
           if(expanded){collapse(true);return}
           inlineHeight.current=card.current?.getBoundingClientRect().height??0
           setExpanded(true)
-        }}>{expanded?<Minimize2 size={16}/>:<Maximize2 size={16}/>}</button></div>
+        }}>{expanded?<Minimize2 size={16}/>:<Maximize2 size={16}/>}</button></div></div>
       {hidden.length>0&&<div className="overflow-controls">{hidden.map(x=><button key={x.area} onClick={()=>{collapse(false);onMore(x.area)}}>+{x.count} {w(...areaNames[x.area])} <ChevronRight size={11}/></button>)}</div>}
     </div>
     <div className="room-metrics">

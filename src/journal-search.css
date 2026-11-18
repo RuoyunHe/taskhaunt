@@ -1,0 +1,52 @@
+.journal-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  margin: 12px 20px 3px;
+  padding: 0 8px;
+  border: 1px solid #c5c9b7;
+  border-radius: 6px;
+  color: #64715f;
+  background: #fffef8;
+}
+.journal-search:focus-within { outline: 2px solid #ac783a; outline-offset: 2px; }
+.journal-search input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  padding: 7px 0;
+  background: transparent;
+  font-size: 13px;
+}
+.journal-search input:focus-visible { outline: 0; }
+.journal-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
+.journal-search input::placeholder { color: #717a6b; }
+.journal-search button, .journal-pages button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 2px;
+  border-radius: 4px;
+}
+.journal-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  min-height: 37px;
+  padding: 5px 16px;
+  border-top: 1px solid var(--line);
+  color: #53654e;
+  background: #f5f4e8;
+  font-size: 12px;
+}
+.journal-pages nav { display: flex; gap: 5px; align-items: center; font: 500 11px/1.2 var(--mono); }
+.journal-pages button { color: #38533e; background: #fffdf3; border: 1px solid #d1d3c0; }
+.journal-pages button:hover:enabled, .journal-search button:hover { background: #e6ecd9; }
+@media(max-width: 760px) {
+  .journal-search { margin-inline: 16px; }
+  .journal-search input { font-size: 16px; }
+  .journal-pages button { min-width: 36px; min-height: 36px; }
+}
