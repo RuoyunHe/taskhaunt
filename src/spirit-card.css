@@ -1,0 +1,215 @@
+/* A tapped spirit greets you and the spot where it sits answers: a ring of light on the floor,
+   a few motes, its own belongings circling it. Everything here belongs to that one spirit.
+   Its hit area never moves, so its neighbours stay easy to tap while it moves. */
+.spirit-reaction {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 88%;
+  transition: transform 220ms cubic-bezier(.3, .7, .4, 1);
+}
+.prop-orbit { position: absolute; inset: 0; }
+/* A spirit leans toward a pointer. Touch screens skip this, so a tapped spirit does not stay lifted. */
+@media (hover: hover) {
+  .spirit-anchor:has(.spirit-target:hover) .spirit-reaction { transform: translateY(-3%) scale(1.05); }
+}
+
+.is-greeting .spirit-reaction { animation: greet-hop 900ms cubic-bezier(.3, .7, .4, 1) both; }
+.is-greeting[data-mood="waiting"] .spirit-reaction { animation: greet-stretch 1100ms ease-in-out both; }
+.is-greeting[data-mood="restless"] .spirit-reaction { animation: greet-shiver 1100ms ease-in-out both; }
+.is-greeting .prop-orbit { animation: prop-orbit 950ms cubic-bezier(.45, .05, .35, 1) both; }
+.is-greeting .local-halo { animation: halo-greet 1100ms ease-out both; }
+.is-greeting .age-trace { animation: trace-stir 1100ms ease-out both; }
+/* While its card is open the spirit keeps a brighter glow, also with reduced motion. */
+.has-card .local-halo { filter: brightness(1.45) saturate(1.2); }
+
+.spirit-ripple {
+  position: absolute;
+  left: 50%;
+  top: 86%;
+  width: 150%;
+  height: 44%;
+  border-radius: 50%;
+  border: 2px solid #f7e2a6;
+  box-shadow: 0 0 12px #f5d38699, inset 0 0 10px #f5d38655;
+  transform: translate(-50%, -50%) scale(.2);
+  opacity: 0;
+  pointer-events: none;
+  animation: spirit-ripple 1000ms ease-out both;
+}
+.spirit-motes { position: absolute; inset: 0; pointer-events: none; }
+.spirit-motes i {
+  position: absolute;
+  bottom: 22%;
+  width: 6%;
+  height: 6%;
+  border-radius: 50%;
+  background: var(--mote, #fff1c2);
+  box-shadow: 0 0 6px #f5d386;
+  opacity: 0;
+  animation: mote-rise 1150ms ease-out both;
+}
+.spirit-motes i:nth-child(1) { left: 16%; animation-delay: 80ms; }
+.spirit-motes i:nth-child(2) { left: 48%; }
+.spirit-motes i:nth-child(3) { left: 80%; animation-delay: 170ms; }
+.spirit-anchor[data-area="study"] { --mote: #f1e2bd; }
+.spirit-anchor[data-area="home"] { --mote: #e4dcef; }
+.spirit-anchor[data-area="letters"] { --mote: #f4dfc4; }
+.spirit-anchor[data-area="keepsakes"] { --mote: #f6d48e; }
+
+/* Keyframes leave out the first and last frames, so each motion starts from and settles back to
+   whatever the spirit was doing, such as leaning toward a hovering pointer. */
+@keyframes greet-hop {
+  16% { transform: translateY(5%) scale(1.07, .9); }
+  42% { transform: translateY(-18%) scale(.95, 1.06); }
+  64% { transform: translateY(-6%) rotate(-5deg); }
+  82% { transform: translateY(-1%) rotate(3deg); }
+}
+/* Waited a day or two: a slow stretch, then a small hop. */
+@keyframes greet-stretch {
+  22% { transform: translateY(4%) scale(1.05, .9); }
+  50% { transform: translateY(-9%) scale(.92, 1.12); }
+  70% { transform: translateY(-12%); }
+  86% { transform: translateY(-2%) scale(1.03, .97); }
+}
+/* Waited three days or more: it shakes off the cobwebs before it rises. */
+@keyframes greet-shiver {
+  6%, 22%, 38% { transform: translateX(-4%) rotate(-3deg); }
+  14%, 30%, 46% { transform: translateX(4%) rotate(3deg); }
+  54% { transform: none; }
+  74% { transform: translateY(-14%) scale(.96, 1.05); }
+  90% { transform: translateY(-2%); }
+}
+@keyframes prop-orbit { to { transform: rotate(360deg); } }
+@keyframes halo-greet { 35% { transform: scale(1.5); opacity: 1; } }
+@keyframes trace-stir { 35% { opacity: .15; transform: rotate(-9deg) scale(1.25); } }
+@keyframes spirit-ripple {
+  0% { opacity: .95; transform: translate(-50%, -50%) scale(.2); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.25); }
+}
+@keyframes mote-rise {
+  0% { opacity: 0; transform: translateY(0) scale(.6); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-900%) scale(1); }
+}
+
+/* The card sits between the picture and the counts, so it never covers a spirit. Its layout follows
+   its own width: beside the 900px desktop room there is space for the actions next to the title, but
+   beside an 800px window's room there is not, even though the window itself is wide. */
+.spirit-card {
+  position: relative;
+  container: spirit-card / inline-size;
+  border-top: 1px solid #e7b36a55;
+  background:
+    radial-gradient(ellipse 34% 150% at var(--from, 50%) 0%, #e7b36a2b, transparent 72%),
+    linear-gradient(#2c2334, #241d2b);
+  color: var(--moon, #f4e9d4);
+  animation: card-rise 220ms cubic-bezier(.3, .7, .4, 1) both;
+}
+.spirit-card:focus { outline: none; }
+.spirit-card:focus-visible { outline: 2px solid var(--amber, #e7b36a); outline-offset: -3px; }
+/* A small notch under the spirit it belongs to, drawn inside the card. */
+.spirit-card.points::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: clamp(20px, var(--from), calc(100% - 20px));
+  width: 18px;
+  height: 8px;
+  transform: translateX(-50%);
+  background: #e7b36a;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  opacity: .85;
+  pointer-events: none;
+}
+.spirit-card-portrait {
+  grid-area: portrait;
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #f5d38647, #f4e9d40d 70%);
+  box-shadow: inset 0 0 0 1px #e7b36a40;
+}
+.spirit-card-figure {
+  --tilt: -2deg;
+  position: absolute;
+  inset: 5px;
+  transform-origin: 50% 85%;
+  animation: float 3.7s ease-in-out infinite;
+}
+.spirit-card-figure.is-greeting { animation: greet-hop 900ms cubic-bezier(.3, .7, .4, 1) both; }
+.mood-waiting .spirit-card-figure.is-greeting { animation: greet-stretch 1100ms ease-in-out both; }
+.mood-restless .spirit-card-figure.is-greeting { animation: greet-shiver 1100ms ease-in-out both; }
+.spirit-card-text { grid-area: text; min-width: 0; }
+.spirit-card h3 {
+  font: 400 21px/1.2 var(--serif, serif);
+  letter-spacing: -.02em;
+  color: var(--moon, #f4e9d4);
+  overflow-wrap: anywhere;
+}
+.spirit-card-meta { margin-top: 3px; font-size: 12px; color: #d9b886; }
+.spirit-card-mood { margin-top: 2px; font-size: 12.5px; line-height: 1.4; color: var(--moon-dim, #cbbca9); }
+/* Narrow card: the text beside the portrait, the actions on their own row below, wrapping to two
+   rows if even that is too tight. */
+.spirit-card-body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "portrait text" "actions actions";
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 48px 12px 12px;
+}
+.spirit-card-actions { grid-area: actions; display: flex; flex-wrap: wrap; gap: 4px 6px; margin-right: -36px; }
+.spirit-card-actions button {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+/* Keep room for the title when all three actions sit beside it. */
+@container spirit-card (min-width: 850px) {
+  .spirit-card-body {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "portrait text actions";
+    gap: 6px 16px;
+    padding: 14px 52px 14px 14px;
+  }
+  .spirit-card-actions { flex-wrap: nowrap; justify-content: flex-end; margin-right: 0; }
+  .spirit-card-actions button { flex: none; }
+}
+.spirit-card-complete { background: #f3d9a4; color: #3a2a1e; border: 1px solid #e7b36a; }
+.spirit-card-complete:hover { background: #f8e4bb; }
+.spirit-card-focus { color: var(--moon, #f4e9d4); background: #ffffff0a; border: 1px solid #e7b36a80; }
+.spirit-card-focus:hover,
+.spirit-card-open:hover { background: #ffffff17; }
+.spirit-card-open { color: #e5c79e; background: transparent; border: 1px solid transparent; }
+.spirit-card-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--moon-dim, #cbbca9);
+}
+.spirit-card-close:hover { color: var(--moon, #f4e9d4); background: #ffffff12; }
+.spirit-card button:focus-visible { outline: 2px solid var(--amber, #e7b36a); outline-offset: 2px; }
+@keyframes card-rise { from { opacity: 0; transform: translateY(-6px); } }
+
+/* Phones: smaller portrait and title, full-size touch targets. */
+@media (max-width: 760px) {
+  .spirit-card-body { gap: 10px 12px; }
+  .spirit-card-portrait { width: 54px; height: 54px; }
+  .spirit-card h3 { font-size: 18px; }
+  .spirit-card-actions button { min-height: 44px; padding-inline: 10px; }
+  .spirit-card-close { top: 2px; right: 2px; width: 44px; height: 44px; }
+}

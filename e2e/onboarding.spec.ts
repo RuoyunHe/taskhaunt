@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
 
 test('a first real task gets its own spirit, focus and persisted identity', async ({page}) => {
+  // My room is where the app opens. The demo is never the starting point.
   await page.goto('/')
-  await expect(page.getByRole('form', {name: 'Your first task'})).toHaveCount(0)
-  await page.getByRole('button', {name: 'My room', exact: true}).click()
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-room', 'personal')
   const form = page.getByRole('form', {name: 'Your first task'})
   const title = form.getByRole('textbox', {name: 'What will you do today?'})
   await expect(form.getByRole('button', {name: 'Add & meet my spirit'})).toBeDisabled()
@@ -50,6 +50,8 @@ test('mobile Chinese first-task flow brings the saved ghost into the viewport', 
   await expect(spirit).toBeFocused()
   await expect(spirit).toBeInViewport({ratio: 1})
   await spirit.press('Enter')
+  await expect(page.getByRole('group', {name: '把相机照片备份到硬盘'})).toBeFocused()
+  await page.getByRole('button', {name: '在任务簿中打开'}).click()
   await expect(page.getByRole('button', {name: '选择 把相机照片备份到硬盘'})).toBeFocused()
 })
 

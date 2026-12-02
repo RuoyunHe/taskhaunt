@@ -1,5 +1,15 @@
 # Release verification
 
+## Kiroween submission candidate, December 2, 2026
+
+The production build passed type checking and all 108 unit and storage tests passed. All 104 browser scenarios passed in installed Chrome against the production preview, with zero retries. The two new scenarios cover completing from the spirit card on a phone and inside the enlarged room with a repeating task and a burning candle. They check the neighbouring spirit's seat, the farewell and Undo, persistence after refresh, and whether the next occurrence is created exactly once. [Browser scenarios](../e2e/spirit-card.spec.ts)
+
+In the WebKit phone test, a second rapid completion after Undo saved the task but the test missed a short-lived notification. The final check reads the completed Journal entry before reloading. Both focused scenarios passed on Chrome and WebKit 27.2, and five real-clock WebKit touch runs completed and restored the tasks as expected. Firefox 159 also passed the enlarged-room check. The phone checks used simulated touch viewports.
+
+The judging link opens the sample room. The plain app URL opens My room. Browser tests used disposable profiles and separate assistant settings. The desktop and mobile images used in the submission were captured from the running app.
+
+## November 19 prototype
+
 The November 19, 2026 candidate passed all 65 unit and storage tests. Installing the locked dependencies into a clean copy of the committed source and running the build produced the same application bundle, `index-D7Q9dPen.js`. Google Chrome passed all 58 browser scenarios in 73.1 seconds against an isolated production snapshot, with zero retries. The production dependency audit reported zero known advisories.
 
 Firefox 159.0 passed all 57 applicable scenarios in 133.6 seconds. WebKit 27.2 for Windows passed the same 57 in 167.1 seconds. Each engine ran the final bundle with zero retries. One additional Chrome test injects a native touch gesture using the Chrome DevTools Protocol. Screenshots of each theme's wall and window, sampled above the rug and stool, also confirmed distinct artwork in all three engines at desktop and phone viewport sizes.

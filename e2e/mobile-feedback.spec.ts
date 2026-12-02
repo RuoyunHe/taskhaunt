@@ -79,6 +79,9 @@ test('the enlarged room closes before focusing the task, and Escape returns to i
   await expect(opener).toBeFocused()
   await opener.click()
   await dialog.getByRole('button',{name:'Find task · Organize lecture notes'}).click()
+  // Its card opens inside the enlarged room. Opening the ledger closes the enlargement first.
+  await expect(dialog.getByRole('group',{name:'Organize lecture notes'})).toBeVisible()
+  await dialog.getByRole('button',{name:'Open in ledger'}).click()
   await expect(dialog).toHaveCount(0)
   const row=button(page,'Select Organize lecture notes')
   await expect(row).toBeFocused()

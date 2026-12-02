@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react'
-import {Check, Pause, Play, Wind} from 'lucide-react'
+import {Check, Flame, Pause, Play, Wind} from 'lucide-react'
 import {candleLength, remaining, type FocusSession} from './focus'
 import {displayTitle, type Locale, type Task} from './model'
 import {words} from './words'
@@ -38,12 +38,24 @@ export function SceneCandle({session}:{session:FocusSession}) {
   return <WaxCandle lit={session.until!==null && time>0} fraction={time/candleLength}/>
 }
 
+export type CandleAction='pause'|'resume'|'stop'|'relight'
 interface Props {
   session:FocusSession
   task:Task
   locale:Locale
-  onChange:(session:FocusSession,action:'pause'|'resume'|'stop')=>Promise<boolean>
+  onChange:(session:FocusSession,action:CandleAction)=>Promise<boolean>
   onFinish:()=>Promise<void>
+}
+
+const clock=(seconds:number)=>Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+
+// The tab title carries the candle, so it can be followed from the window where the work happens.
+function useCandleTitle(text:string) {
+  useEffect(()=>{
+    const previous=document.title
+    document.title=text
+    return ()=>{document.title=previous}
+  },[text])
 }
 
 export function FocusCandle({session,task,locale,onChange,onFinish}:Props) {
@@ -52,7 +64,9 @@ export function FocusCandle({session,task,locale,onChange,onFinish}:Props) {
   const pending=useRef(false)
   const time=useRemaining(session), seconds=Math.ceil(time/1000)
   const ended=time===0, paused=session.until===null
-  async function act(action:'pause'|'resume'|'stop'|'finish') {
+  const title=displayTitle(task,locale)
+  useCandleTitle((ended?w('Time’s up','时间到'):paused?w('Paused','已暂停'):clock(seconds))+' · '+title+' · TaskHaunt')
+  async function act(action:CandleAction|'finish') {
     if(pending.current)return
     pending.current=true;setBusy(true)
     try{if(action==='finish')await onFinish();else await onChange(session,action)}
@@ -61,13 +75,14 @@ export function FocusCandle({session,task,locale,onChange,onFinish}:Props) {
   return <section id="focus-candle" className="focus-candle" aria-label={w('Focus candle','专注烛灯')} tabIndex={-1}>
     <div className="focus-art"><WaxCandle lit={!ended&&!paused} fraction={time/candleLength}/></div>
     <div className="focus-details"><span className="focus-label" role="status">{ended?w('Five minutes together','一起度过了五分钟'):paused?w('Candle paused','专注已暂停'):w('Focus candle','专注烛灯')}</span>
-      <h2>{displayTitle(task,locale)}</h2>
-      {ended?<p>{w('Did you finish what you set out to do?','这件事做完了吗？')}</p>:<span role="timer" aria-live="off" className="focus-time">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</span>}
+      <h2>{title}</h2>
+      {ended?<p>{w('Did you finish what you set out to do?','这件事做完了吗？')}</p>:<span role="timer" aria-live="off" className="focus-time">{clock(seconds)}</span>}
     </div>
     <div className="focus-actions">
       <button disabled={busy} className="focus-finish" onClick={()=>void act('finish')}><Check size={14}/>{w('I finished this task','我完成了')}</button>
       <div className="focus-small">
       {!ended&&<button disabled={busy} onClick={()=>void act(paused?'resume':'pause')}>{paused?<Play size={12}/>:<Pause size={12}/>} {paused?w('Resume','继续'):w('Pause','暂停')}</button>}
+      {ended&&<button disabled={busy} onClick={()=>void act('relight')}><Flame size={13}/>{w('Light another candle','再点一支烛灯')}</button>}
       <button disabled={busy} onClick={()=>void act('stop')}><Wind size={13}/>{ended?w('Leave task open','留待继续'):w('End session','结束专注')}</button></div>
     </div>
   </section>

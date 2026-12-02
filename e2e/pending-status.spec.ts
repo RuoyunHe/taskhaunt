@@ -121,7 +121,8 @@ test('a blocked demo form saves its task once in My room after a reload',async({
     await button(page,'Save task').click()
     await page.reload({waitUntil:'domcontentloaded'})
   }finally{await release()}
-  await expect(button(page,'My room')).toHaveAttribute('aria-pressed','true')
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-room','personal')
+  await expect(page).not.toHaveURL(/room=demo/)
   await expect(page.getByTestId('spirits-count')).toHaveText('1')
   await expect(button(page,'Select Take the letter to the post office')).toBeVisible()
   await page.reload()

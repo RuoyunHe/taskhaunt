@@ -61,6 +61,14 @@
 .farewell-medallion .keepsake {
   animation: fold var(--farewell) cubic-bezier(.4,0,.55,1) both;
 }
+/* Holds the quiet-ending message in place until the last farewell finishes. */
+.entry-list .empty-list.settling {
+  visibility: hidden;
+}
+/* Each sentence of the quiet ending wraps as a unit, in English and Chinese. */
+.empty-list .quiet-line {
+  display: inline-block;
+}
 @keyframes ledger-spirit-settles {
   0%, 12% { transform: translateY(0) rotate(0); }
   38% { transform: translateY(-4%) rotate(-6deg); }

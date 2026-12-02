@@ -55,9 +55,10 @@ test('large imported history renders one page and restores an old bilingual sear
 })
 
 test('an overflowing active room pages directly to the correct task from its spirit or corner',async({page})=>{
+  // Thirteen letters: twelve fill the window seat and the last one waits behind the corner chip.
   const tasks=Array.from({length:20_001},(_,i):Task=>({
-    ...entry(i),title:i<19_998?'Reading '+i:'Letter '+(i-19_997),
-    category:i<19_998?'study':'letters',status:'open',planDate:'2026-01-11',
+    ...entry(i),title:i<19_988?'Reading '+i:'Letter '+(i-19_987),
+    category:i<19_988?'study':'letters',status:'open',planDate:'2026-01-11',
     createdAt:clock+i,updatedAt:clock+i,closedAt:null,slot:i
   }))
   await importHistory(page,tasks)
@@ -65,14 +66,17 @@ test('an overflowing active room pages directly to the correct task from its spi
   await expect(activeRows).toHaveCount(30)
   await expect(page.getByTestId('spirits-count')).toHaveText('20001')
   await button(page,'Find task · Letter 2').click()
+  await button(page,'Open in ledger').click()
   await expect(button(page,'Select Letter 2')).toBeFocused()
   await expect(activeRows).toHaveCount(21)
   await button(page,'Previous task page').click()
   await expect(activeRows).toHaveCount(30)
   await button(page,'+1 Window seat').click()
-  await expect(button(page,'Select Letter 3')).toBeFocused()
+  await button(page,'Find task · Letter 13').click()
+  await button(page,'Open in ledger').click()
+  await expect(button(page,'Select Letter 13')).toBeFocused()
   await expect(page.locator('.journal-pages')).toContainText('19981–20001 of 20001')
-  await button(page,'Complete Letter 3').click()
+  await button(page,'Complete Letter 13').click()
   await expect(page.getByTestId('spirits-count')).toHaveText('20000')
   await button(page,'Undo').click()
   await expect(page.getByTestId('spirits-count')).toHaveText('20001')

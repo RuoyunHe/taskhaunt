@@ -1,4 +1,4 @@
-import {type Room, type Space, type Status, type Task} from './model'
+import {dayForRoom, localDay, type Room, type Space, type Status, type Task} from './model'
 import {commitWrite,listWrites,stageWrite} from './pendingWrites'
 import {changeTaskStatus, statusOperation, type UndoReceipt} from './taskChanges'
 
@@ -39,7 +39,8 @@ export function applyStatusIntent(room: Room, intent: StatusIntent): AppliedStat
   if (statusOperation(task) === intent.operationId) return {state:'committed', room}
   if (revision(task) !== intent.baseline || (intent.undoOf && statusOperation(task) !== intent.undoOf)
       || (intent.focusId && room.focus?.id !== intent.focusId)) return {state:'superseded', room}
-  const changed = changeTaskStatus(room.tasks, task.id, intent.target, intent.actionAt, intent.operationId)
+  const changed = changeTaskStatus(room.tasks, task.id, intent.target, intent.actionAt, intent.operationId,
+    dayForRoom(room, localDay(intent.actionAt)))
   if (changed.tasks === room.tasks) return {state:'superseded', room}
   return {state:'applied', room:{...room,tasks:changed.tasks}, original:task, undo:changed.undo}
 }

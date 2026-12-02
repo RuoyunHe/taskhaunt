@@ -1,10 +1,15 @@
 import {test,expect,type Page} from '@playwright/test'
 const button=(p:Page,name:string)=>p.getByRole('button',{name,exact:true})
 const candle=(p:Page)=>p.getByRole('region',{name:'Focus candle'})
-const start=(p:Page)=>button(p,'Focus for 5 min').click()
+// The focus action lives in the selected task's ledger row.
+async function start(p:Page,title='Review machine learning'){
+  const select=button(p,'Select '+title)
+  if(await select.getAttribute('aria-pressed')!=='true')await select.click()
+  await p.locator('.entry.chosen').getByRole('button',{name:'Focus for 5 min',exact:true}).click()
+}
 
 test('returning to an older room suggests its longest waiting spirit and respects a different choice',async({page})=>{
-  await page.goto('/')
+  await page.goto('/?room=demo')
   await button(page,'Days later').click()
   const notes=page.getByRole('complementary',{name:'Spirit notes'})
   await expect(notes.getByRole('heading')).toHaveText('Reply to the project email')
@@ -18,7 +23,7 @@ test('returning to an older room suggests its longest waiting spirit and respect
 
 test('focus survives pause, reload and elapsed time until the user finishes the real task',async({page})=>{
   await page.clock.install({time:new Date('2026-11-18T07:00:00Z')})
-  await page.goto('/')
+  await page.goto('/?room=demo')
   await start(page)
   await expect(candle(page)).toContainText('Review machine learning')
   await expect(page.locator('.spirit-candle')).toBeVisible()
@@ -45,6 +50,7 @@ test('focus survives pause, reload and elapsed time until the user finishes the 
 test('a queued candle write measures time from the user’s action',async({page})=>{
   await page.clock.install({time:new Date('2026-11-18T07:00:00Z')})
   await page.goto('/?room=demo')
+  await button(page,'Select Review machine learning').click()
   await expect(button(page,'Focus for 5 min')).toBeVisible()
   await page.clock.pauseAt(new Date('2026-11-18T07:01:00Z'))
   async function holdWrites(){
@@ -87,9 +93,9 @@ test('a queued candle write measures time from the user’s action',async({page}
 })
 
 test('both tabs see the same candle and stopping it preserves the task',async({page,context})=>{
-  await page.goto('/')
+  await page.goto('/?room=demo')
   const other=await context.newPage()
-  await other.goto('/')
+  await other.goto('/?room=demo')
   await start(page)
   await expect(candle(other)).toBeVisible()
   await button(other,'Select Organize lecture notes').click()
@@ -105,7 +111,7 @@ test('both tabs see the same candle and stopping it preserves the task',async({p
 
 test('a phone can start a focus session without covering the task list', async({page})=>{
   await page.setViewportSize({width:360,height:640})
-  await page.goto('/')
+  await page.goto('/?room=demo')
   await start(page)
   await expect(candle(page)).toBeInViewport()
   await expect(candle(page)).toBeFocused()

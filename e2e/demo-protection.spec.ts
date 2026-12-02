@@ -9,7 +9,9 @@ test('the first handwritten task from a demo is saved in the personal room on th
   await expect(page.getByLabel('Planned date')).not.toHaveValue('2099-10-31')
   await page.getByLabel('Task name').fill('Call the library')
   await page.getByRole('button',{name:'Save task',exact:true}).click()
-  await expect(page.getByRole('button',{name:'My room',exact:true})).toHaveAttribute('aria-pressed','true')
+  // The task takes the user home: the demo notice and the demo address are gone.
+  await expect(page.getByRole('note').filter({hasText:'You’re in the demo room.'})).toHaveCount(0)
+  await expect(page).not.toHaveURL(/room=demo/)
   await expect(page.getByTestId('spirits-count')).toHaveText('1')
   await page.reload()
   await expect(page.getByRole('button',{name:'Select Call the library',exact:true})).toBeVisible()

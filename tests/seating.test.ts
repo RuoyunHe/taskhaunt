@@ -3,7 +3,8 @@ import {
   areas, createTask, currentTasks, editTask, exportRoom, readBackup, sampleRoom, setStatus, shiftDay, undoWindowMs,
   type Area, type Draft, type Room, type Task,
 } from '../src/model'
-import { projectSeats, readSeatMap, reseat, seatOf, seatRoom, seatsPerArea, type SeatMap, type SeatProjection, type SeatedRoom } from '../src/seating'
+import { projectSeats, readSeatMap, reseat, seatCapacity, seatOf, seatRoom, type SeatMap, type SeatProjection, type SeatedRoom } from '../src/seating'
+import { waitingDays } from '../src/model'
 
 const today = '2026-03-10', tomorrow = shiftDay(today, 1)
 const desk = (title: string, planDate: string, category: Area = 'study'): Draft => ({title, category, planDate})
@@ -37,21 +38,22 @@ describe('reported bug: due spirit without a seat', () => {
 })
 
 describe('date change', () => {
-  it('keeps the visible spirit in place when future tasks become due', () => {
+  it('keeps the visible spirit in place when future tasks become due, and draws both newcomers', () => {
     const tasks = reported()
     const first = projectSeats(tasks, today, undefined, 5_000)
     const next = projectSeats(tasks, tomorrow, reload(first.assignment), 5_000)
-    expect(seats(next)).toEqual({t: 'study:0', f1: 'study:1'})
-    expect(next.overflow.study.map(t => t.id)).toEqual(['f2'])
-    expect(next.seated.length + overflowIds(next).length).toBe(currentTasks(tasks, tomorrow).length)
+    // f2 keeps its legacy slot 1. f1's slot 0 is taken, so it takes the next free seat.
+    expect(seats(next)).toEqual({t: 'study:0', f2: 'study:1', f1: 'study:2'})
+    expect(overflowIds(next)).toEqual([])
+    expect(next.seated.length).toBe(currentTasks(tasks, tomorrow).length)
   })
-  it('does not displace two visible neighbours', () => {
+  it('does not displace two visible neighbours when a third spirit arrives', () => {
     const tasks = build(['c', desk('Future', tomorrow)], ['a', desk('A', today)], ['b', desk('B', today)])
     const first = projectSeats(tasks, today, undefined, 5_000)
     const firstSeats = seats(first)
     const next = projectSeats(tasks, tomorrow, reload(first.assignment), 5_000)
-    expect(seats(next)).toEqual(firstSeats)
-    expect(next.overflow.study.map(t => t.id)).toEqual(['c'])
+    expect(seats(next)).toEqual({...firstSeats, c: 'study:2'})
+    expect(overflowIds(next)).toEqual([])
   })
 })
 
@@ -88,33 +90,41 @@ describe('complete, undo and reload', () => {
     expect(seats(projectSeats(restored, today, reload(mid.assignment), 11_000))).toEqual({a: 'study:0', b: 'study:1'})
   })
 
-  it('reserves the vacated seat during the undo window, then lets overflow use it', () => {
+  it('reserves the vacated seat during the undo window without moving the third spirit', () => {
     const tasks = build(['a', desk('A', today)], ['b', desk('B', today)], ['c', desk('C', today)])
     const start = projectSeats(tasks, today, undefined, 5_000)
-    expect(seats(start)).toEqual({a: 'study:0', b: 'study:1'})
-    expect(start.overflow.study.map(t => t.id)).toEqual(['c'])
+    expect(seats(start)).toEqual({a: 'study:0', b: 'study:1', c: 'study:2'})
 
     const closed = setStatus(tasks, 'a', 'done', 10_000)
     const during = projectSeats(closed, today, reload(start.assignment), 10_000 + undoWindowMs - 1)
-    expect(seats(during)).toEqual({b: 'study:1'})
-    expect(during.overflow.study.map(t => t.id)).toEqual(['c'])
+    expect(seats(during)).toEqual({b: 'study:1', c: 'study:2'})
+    expect(seatOf(during, 'a')).toEqual({area: 'study', seat: 0})
 
     const later = 10_000 + undoWindowMs
     const after = projectSeats(closed, today, reload(during.assignment), later)
-    expect(seats(after)).toEqual({c: 'study:0', b: 'study:1'})
+    expect(seats(after)).toEqual({b: 'study:1', c: 'study:2'})
 
     const restored = setStatus(closed, 'a', 'open', later + 1)
     const back = projectSeats(restored, today, reload(after.assignment), later + 1)
-    expect(seats(back)).toEqual({c: 'study:0', b: 'study:1'})
-    expect(back.overflow.study.map(t => t.id)).toEqual(['a'])
+    expect(seats(back)).toEqual({a: 'study:0', b: 'study:1', c: 'study:2'})
+  })
+  it('lets a newcomer take a seat that a closed task only remembers', () => {
+    const tasks = build(['a', desk('A', today)], ['b', desk('B', today)])
+    const start = projectSeats(tasks, today, undefined, 5_000)
+    const closed = setStatus(tasks, 'a', 'done', 10_000)
+    const later = 10_000 + undoWindowMs
+    const after = projectSeats(closed, today, reload(start.assignment), later)
+    const added = [...closed, createTask(closed, desk('D', today), later + 1, 'd')]
+    expect(seats(projectSeats(added, today, reload(after.assignment), later + 1))).toEqual({d: 'study:0', b: 'study:1'})
   })
 })
 
 describe('capacity and overflow', () => {
-  it('draws at most two spirits per area and accounts for every due task once', () => {
+  it('draws every task in the room up to each corner’s capacity, and each one once', () => {
     const drafts: [string, Draft][] = []
+    // 2, 6, 10 and 14 tasks: the last corner holds 12 spirits and two more wait in overflow.
     areas.forEach((area, ai) => {
-      for (let i = 0; i < 2 + ai * 2; i++) drafts.push([`${area}-${i}`, desk(area + i, shiftDay(today, (i % 3) - 1), area)])
+      for (let i = 0; i < 2 + ai * 4; i++) drafts.push([`${area}-${i}`, desk(area + i, shiftDay(today, (i % 3) - 1), area)])
     })
     const tasks = build(...drafts)
     let previous: unknown
@@ -125,37 +135,49 @@ describe('capacity and overflow', () => {
       const shown = p.seated.map(s => s.task.id), hidden = overflowIds(p)
       expect([...shown, ...hidden].sort()).toEqual(due.map(t => t.id).sort())
       for (const area of areas) {
-        const inArea = p.seated.filter(s => s.area === area)
-        expect(inArea.length).toBeLessThanOrEqual(seatsPerArea)
+        const capacity = seatCapacity(area), inArea = p.seated.filter(s => s.area === area)
+        const dueHere = due.filter(t => t.category === area).length
         expect(new Set(inArea.map(s => s.seat)).size).toBe(inArea.length)
-        inArea.forEach(s => expect(s.seat).toBeLessThan(seatsPerArea))
-        expect(p.overflow[area].length).toBe(due.filter(t => t.category === area).length - inArea.length)
-        if (p.overflow[area].length) expect(inArea.length).toBe(seatsPerArea)
+        inArea.forEach(s => expect(s.seat).toBeLessThan(capacity))
+        expect(inArea.length).toBe(Math.min(dueHere, capacity))
+        expect(p.overflow[area].length).toBe(Math.max(0, dueHere - capacity))
       }
     }
+  })
+  it('fills a corner from its first seat outward', () => {
+    const tasks = build(...Array.from({length: 5}, (_, i): [string, Draft] => ['d' + i, desk('Desk ' + i, today)]))
+    expect(seats(projectSeats(tasks, today, undefined, 5_000)))
+      .toEqual({d0: 'study:0', d1: 'study:1', d2: 'study:2', d3: 'study:3', d4: 'study:4'})
   })
 })
 
 describe('moving and editing tasks', () => {
-  it('a task moved to the future gives up its seat and returns to it on the new day', () => {
+  it('a task planned again for tomorrow keeps its spirit, its seat and its wait', () => {
     const tasks = build(['a', desk('A', today)], ['b', desk('B', today)])
     const start = projectSeats(tasks, today, undefined, 5_000)
-    const moved = editTask(tasks, 'b', desk('B', tomorrow), 6_000)
+    const moved = editTask(tasks, 'b', desk('B', tomorrow), 6_000, today)
+    expect(moved[1]).toMatchObject({planDate: tomorrow, waitingSince: today})
     const now = projectSeats(moved, today, reload(start.assignment), 6_000)
-    expect(seats(now)).toEqual({a: 'study:0'})
+    expect(seats(now)).toEqual({a: 'study:0', b: 'study:1'})
     const next = projectSeats(moved, tomorrow, reload(now.assignment), 6_000)
     expect(seats(next)).toEqual({a: 'study:0', b: 'study:1'})
+    expect(waitingDays(moved[1], tomorrow)).toBe(1)
   })
-  it('a newcomer may take a seat only remembered by a future task', () => {
-    const tasks = build(['a', desk('A', today)], ['b', desk('B', today)])
-    const start = projectSeats(tasks, today, undefined, 5_000)
-    const moved = editTask(tasks, 'b', desk('B', tomorrow), 6_000)
-    const added = [...moved, createTask(moved, desk('C', today), 7_000, 'c')]
-    const now = projectSeats(added, today, reload(start.assignment), 7_000)
-    expect(seats(now)).toEqual({a: 'study:0', c: 'study:1'})
+  it('a task that has not arrived yet moves with its plan date and takes no seat', () => {
+    const tasks = build(['a', desk('A', today)], ['f', desk('F', tomorrow)])
+    const moved = editTask(tasks, 'f', desk('F', shiftDay(today, 3)), 6_000, today)
+    expect(moved[1]).not.toHaveProperty('waitingSince')
+    expect(seats(projectSeats(moved, tomorrow, undefined, 6_000))).toEqual({a: 'study:0'})
+  })
+  it('a newcomer leaves a seat remembered by a task that has not arrived yet', () => {
+    // Rooms saved by earlier versions can remember a seat for a task that was moved to the future.
+    const tasks = build(['a', desk('A', today)], ['b', desk('B', tomorrow)])
+    const remembered = {a: {area: 'study', seat: 0}, b: {area: 'study', seat: 1}}
+    const added = [...tasks, createTask(tasks, desk('C', today), 7_000, 'c')]
+    const now = projectSeats(added, today, remembered, 7_000)
+    expect(seats(now)).toEqual({a: 'study:0', c: 'study:2'})
     const next = projectSeats(added, tomorrow, reload(now.assignment), 7_000)
-    expect(seats(next)).toEqual({a: 'study:0', c: 'study:1'})
-    expect(next.overflow.study.map(t => t.id)).toEqual(['b'])
+    expect(seats(next)).toEqual({a: 'study:0', b: 'study:1', c: 'study:2'})
   })
   it('changing area moves the spirit to a seat in the new area', () => {
     const tasks = build(['a', desk('A', today)], ['h', desk('H', today, 'home')])
@@ -178,7 +200,8 @@ describe('compatibility', () => {
   })
   it('works on legacy rooms and ignores malformed stored assignments', () => {
     const tasks = reported()
-    expect(readSeatMap({x: {area: 'attic', seat: 0}, y: {area: 'study', seat: 5}, z: null, w: {area: 'study', seat: 0.5}})).toEqual({})
+    expect(readSeatMap({x: {area: 'attic', seat: 0}, y: {area: 'study', seat: seatCapacity('study')}, z: null, w: {area: 'study', seat: 0.5}, v: {area: 'home', seat: -1}})).toEqual({})
+    expect(readSeatMap({y: {area: 'study', seat: 5}})).toEqual({y: {area: 'study', seat: 5}})
     expect(readSeatMap('nope')).toEqual({})
     for (const junk of [undefined, null, 42, [], {t: {area: 'home', seat: 1}}, {gone: {area: 'study', seat: 0}}]) {
       expect(seats(projectSeats(tasks, today, junk, 5_000))).toEqual({t: 'study:0'})
@@ -205,10 +228,10 @@ describe('compatibility', () => {
 describe('reseat around room edits', () => {
   it.each(['done','cancelled'] as const)('does not reserve a remembered future seat when a %s write crosses midnight', status => {
     const midnight = Date.parse(tomorrow + 'T00:00:00+08:00')
-    const original = build(['moved',desk('Moved',today)],['first',desk('First tomorrow',tomorrow)],['second',desk('Second tomorrow',tomorrow)])
-    let room = seatRoom<SeatedRoom>({space:'personal',tasks:original},today,midnight-10_000)
-    room = reseat(room,today,r=>({...r,tasks:editTask(r.tasks,'moved',desk('Moved',tomorrow),midnight-8_000)}),midnight-8_000)
-    expect(room.seats?.moved).toEqual({area:'study',seat:0})
+    // An earlier version let a seated task move to the future while remembering its seat.
+    const original = build(['moved',desk('Moved',tomorrow)],['first',desk('First tomorrow',tomorrow)],['second',desk('Second tomorrow',tomorrow)])
+    const room: SeatedRoom = {space:'personal',tasks:original,seats:{moved:{area:'study',seat:0}}}
+    expect(seatRoom(room,today,midnight-8_000).seats?.moved).toEqual({area:'study',seat:0})
 
     const saved = reseat(room,tomorrow,r=>({...r,tasks:setStatus(r.tasks,'moved',status,midnight-3_000)}),midnight+1_000,today)
     const projection = projectSeats(saved.tasks,tomorrow,reload(saved.seats!),midnight+1_000)
@@ -223,8 +246,8 @@ describe('reseat around room edits', () => {
     const saved = reseat(room,tomorrow,r=>({...r,tasks:setStatus(r.tasks,'here','done',midnight-3_000)}),midnight+1_000,today)
     const projection = projectSeats(saved.tasks,tomorrow,saved.seats,midnight+1_000)
     expect(projection.reserved.map(s=>[s.task.id,s.seat])).toEqual([['here',0]])
-    expect(seats(projection)).toEqual({other:'study:1'})
-    expect(projection.overflow.study.map(t=>t.id)).toEqual(['new'])
+    expect(seats(projection)).toEqual({other:'study:1',new:'study:2'})
+    expect(projection.overflow.study).toHaveLength(0)
   })
   it('reproduces the bug flow through storage-style edits and keeps seats across a day change', () => {
     let room: SeatedRoom = {space: 'personal', tasks: []}
@@ -238,7 +261,7 @@ describe('reseat around room edits', () => {
     expect(seats(projectSeats(room.tasks, today, room.seats, 4_000))).toEqual({t: 'study:0'})
 
     const dayChanged = reseat(room, tomorrow, r => r, 5_000)
-    expect(seats(projectSeats(dayChanged.tasks, tomorrow, dayChanged.seats, 5_000))).toEqual({t: 'study:0', f1: 'study:1'})
+    expect(seats(projectSeats(dayChanged.tasks, tomorrow, dayChanged.seats, 5_000))).toEqual({t: 'study:0', f2: 'study:1', f1: 'study:2'})
     expect(reseat(dayChanged, tomorrow, r => r, 5_000)).toBe(dayChanged)
   })
   it('uses the demo day for demo rooms', () => {

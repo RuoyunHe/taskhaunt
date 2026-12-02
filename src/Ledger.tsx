@@ -1,26 +1,22 @@
-import { useEffect,useId,useMemo,useRef,useState,type CSSProperties,type FormEvent } from 'react'
-import { Archive, CalendarDays, Check, CheckCheck, ChevronLeft, ChevronRight, Circle, Feather, ListChecks, Pencil, Plus, RotateCcw, Search, X } from 'lucide-react'
-import { age, areas, displayTitle, taskFilter, zone, type Area, type Draft, type Filter, type Locale, type Status, type Task } from './model'
-import { areaNames,formatDay,words } from './words'
+import { useEffect,useId,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type FormEvent } from 'react'
+import { Archive, CalendarDays, Check, CheckCheck, ChevronLeft, ChevronRight, Circle, Feather, Flame, FlaskConical, ListChecks, Pencil, Plus, Repeat, RotateCcw, Search, Sun, Sunrise, X } from 'lucide-react'
+import { areas, arrivalDay, displayTitle, hasArrived, shiftDay, taskFilter, waitingDays, type Area, type Draft, type Filter, type Locale, type Status, type Task } from './model'
+import { areaNames,dayLabel,formatDay,repeatNames,words } from './words'
 import { areaIcons, SpiritArtwork, type Farewell } from './RoomScene'
 import {atmosphere} from './weather'
 import './first-task.css'
 import './journal-search.css'
+import './focus-candle.css'
 
-interface Props { tasks:Task[];leaving:Farewell[];filter:Filter;day:string;locale:Locale;selected:string|null; focusRow:number;
+// rested: completing a task emptied Current on this room day (see quietEnding.ts).
+interface Props { tasks:Task[];leaving:Farewell[];filter:Filter;day:string;rested:boolean;locale:Locale;selected:string|null; focusRow:number;
+  focusing?:boolean;
   onFirstTask?:(draft:Draft)=>Promise<boolean|string>;
+  onExploreDemo?:()=>void;
+  onFocus?:(id:string)=>void;
+  /** Moves a task in the room to another plan date. Its spirit stays and keeps waiting. */
+  onReschedule?:(t:Task,planDate:string)=>void;
   onFilter:(f:Filter)=>void;onSelect:(id:string)=>void;onAdd:()=>void;onEdit:(t:Task)=>void;onStatus:(t:Task,status:Status)=>void }
-const archiveCalendar = {
-  en: new Intl.DateTimeFormat('en-GB',{timeZone:zone,day:'numeric',month:'short',year:'numeric'}),
-  zh: new Intl.DateTimeFormat('zh-CN',{timeZone:zone,day:'numeric',month:'numeric',year:'numeric'})
-}
-function dayLabel(t:Task,day:string,locale:Locale) {
-  const w=words(locale)
-  if(t.status!=='open'&&t.closedAt!==null) return archiveCalendar[locale].format(t.closedAt)
-  if(t.planDate>day)return formatDay(t.planDate,locale)
-  const days=age(day,t.planDate)
-  return days===0?w('Today','今天'):w(days+'d carried over','已跨天 '+days+' 天')
-}
 const settledProps:Record<Area,[string,string]>={
   study:['The two pages settle.','两张散页归位了。'],
   home:['The linen settles.','布料叠好了。'],
@@ -43,7 +39,12 @@ const firstHints:Record<Area,{example:[string,string];arrival:[string,string]}> 
 }
 const entriesPerPage=30
 const searchText=(text:string)=>text.normalize('NFKC').trim().toLowerCase()
-export function Ledger({tasks,leaving,filter,day,locale,selected,focusRow,onFilter,onSelect,onAdd,onEdit,onStatus,onFirstTask}:Props){
+// Scrolls only as far as needed to show the whole row, including its expanded controls.
+function revealRow(node:HTMLElement){
+  const row=node.closest('article')??node
+  row.scrollIntoView({block:'nearest',behavior:'instant'})
+}
+export function Ledger({tasks,leaving,filter,day,rested,locale,selected,focusRow,focusing=false,onFilter,onSelect,onAdd,onEdit,onStatus,onFirstTask,onExploreDemo,onFocus,onReschedule}:Props){
   const w=words(locale), archive=filter==='done'||filter==='cancelled'
   const refs=useRef(new Map<string,HTMLButtonElement>())
   const ledger=useRef<HTMLElement>(null), cornerGroup=useId()
@@ -80,14 +81,22 @@ export function Ledger({tasks,leaving,filter,day,locale,selected,focusRow,onFilt
     }else refs.current.get(selected)?.focus()
     setArrival(null)
   },[arrival,selected,tasks])
-  const departures=useMemo(()=>new Map(filter==='now'?leaving.filter(f=>f.showInLedger).map(f=>[f.task.id,f]):[]),[filter,leaving])
+  // A farewell row plays in the tab the task was completed from.
+  const departures=useMemo(()=>new Map(archive?[]:leaving.filter(f=>f.showInLedger&&taskFilter(f.task,day)===filter).map(f=>[f.task.id,f])),[archive,filter,leaving,day])
   const counts=useMemo(()=>{
     const result:Record<Filter,number>={now:0,later:0,done:0,cancelled:0}
     for(const task of tasks)result[taskFilter(task,day)]++
     return result
   },[tasks,day])
+  // The quiet ending waits for every farewell to finish.
+  const settling=rested&&leaving.length>0
+  // Current is in order of arrival, so a task brought back to today returns to its old place.
+  // Upcoming is in order of plan date, then arrival.
   const ordered=useMemo(()=>tasks.filter(t=>taskFilter(t,day)===filter||(t.status==='done'&&departures.has(t.id)))
-    .sort((a,b)=>archive?(b.closedAt??0)-(a.closedAt??0):a.planDate.localeCompare(b.planDate)||a.createdAt-b.createdAt||a.id.localeCompare(b.id)),[tasks,day,filter,archive,departures])
+    .sort((a,b)=>archive?(b.closedAt??0)-(a.closedAt??0):(filter==='later'?a.planDate.localeCompare(b.planDate):0)
+      ||arrivalDay(a).localeCompare(arrivalDay(b))||a.createdAt-b.createdAt||a.id.localeCompare(b.id)),[tasks,day,filter,archive,departures])
+  // Spirits still in the room for tasks moved to a later day.
+  const waitingLater=useMemo(()=>tasks.filter(t=>t.status==='open'&&hasArrived(t,day)&&t.planDate>day).length,[tasks,day])
   const term=archive?searchText(query):''
   const matches=useMemo(()=>term?ordered.filter(task=>searchText(task.title).includes(term)||
     (task.id.startsWith('sample-')&&searchText(displayTitle(task,'zh')).includes(term))):ordered,[ordered,term])
@@ -118,21 +127,36 @@ export function Ledger({tasks,leaving,filter,day,locale,selected,focusRow,onFilt
     if(!node)return
     locateRequest.current=null
     node.focus({preventScroll:true})
-    node.scrollIntoView({block:'nearest',behavior:'instant'})
+    revealRow(node)
   },[page,visible,focusRow])
+  // Expanding a row from its title reveals it the same way as tapping its ghost.
+  // Collapsing sets no request, so the scroll position stays put.
+  const expandRequest=useRef<string|null>(null)
+  useLayoutEffect(()=>{
+    const id=expandRequest.current
+    expandRequest.current=null
+    const node=id&&id===selected?refs.current.get(id):undefined
+    if(node)revealRow(node)
+  },[selected])
+  // A row that leaves this tab, restored from the journal or moved between today and a later day,
+  // hands keyboard focus to the row that takes its place.
   useEffect(()=>{
     const receipt=restoring.current
-    if(!archive||!receipt||ordered.some(t=>t.id===receipt.id))return
+    if(!receipt||ordered.some(t=>t.id===receipt.id))return
     restoring.current=null
     if(document.activeElement!==document.body)return
     const next=visible[Math.min(receipt.index,visible.length-1)]
     const target=next?refs.current.get(next.id):search.current??ledger.current?.querySelector<HTMLButtonElement>('.ledger-tabs .active')
     target?.focus({preventScroll:true})
-  },[ordered,visible,archive])
+  },[ordered,visible])
+  function move(task:Task,index:number,planDate:string){
+    restoring.current={id:task.id,index}
+    onReschedule?.(task,planDate)
+  }
   function changeQuery(text:string){restoring.current=null;setQuery(text);setPage(0)}
   function goToPage(next:number){restoring.current=null;setPage(next)}
   const tab=(f:Filter,en:string,zh:string)=><button aria-pressed={f===filter} className={f===filter?'active':''} onClick={()=>{setPage(0);restoring.current=null;onFilter(f)}}>{w(en,zh)} <span>{counts[f]}</span></button>
-  return <section ref={ledger} className={'ledger '+(archive?'archive':'')} aria-label={w('Task ledger','任务簿')}>
+  return <section ref={ledger} id="task-ledger" tabIndex={-1} className={'ledger '+(archive?'archive':'')} aria-label={w('Task ledger','任务簿')}>
     <header className="ledger-heading"><div className="ledger-emblem">{archive?<Archive size={19}/>:<Feather size={21}/>}</div><h2>{archive?w('Room journal','小屋手记'):w('Task ledger','任务簿')}</h2></header>
     <div className="ledger-tabs">{archive?<>{tab('done','Completed','已完成')}{tab('cancelled','Cancelled','已取消')}</>:<>{tab('now','Current','当前')}{tab('later','Upcoming','未来')}</>}</div>
     {archive&&(ordered.length>0||query.length>0)&&<div className="journal-search">
@@ -166,14 +190,24 @@ export function Ledger({tasks,leaving,filter,day,locale,selected,focusRow,onFilt
         const departure=departures.get(task.id)
         if(departure&&task.status==='done')return <FarewellRow key={departure.token} task={departure.task} locale={locale} seat={departure.seat}/>
         const I=areaIcons[task.category], title=displayTitle(task,locale),active=selected===task.id;return <article key={task.id} className={'entry '+(active?'chosen':'')} data-entry={task.id} data-category={task.category}>
-        <div className="entry-line"><button className={'entry-main cat-'+task.category} ref={el=>{if(el)refs.current.set(task.id,el);else refs.current.delete(task.id)}} aria-pressed={active} aria-label={w('Select','选择')+' '+title} onClick={()=>onSelect(task.id)}>
-          <span className="entry-icon"><I size={18}/></span><span className="entry-text"><strong>{title}</strong><small><span>{w(...areaNames[task.category])}</span><i>·</i><span className={task.planDate<day&&task.status==='open'?'older':''}>{dayLabel(task,day,locale)}</span></small></span>
+        <div className="entry-line"><button className={'entry-main cat-'+task.category} ref={el=>{if(el)refs.current.set(task.id,el);else refs.current.delete(task.id)}} aria-pressed={active} aria-label={w('Select','选择')+' '+title} onClick={()=>{expandRequest.current=active?null:task.id;onSelect(task.id)}}>
+          <span className="entry-icon"><I size={18}/></span><span className="entry-text"><strong>{title}</strong><small><span>{w(...areaNames[task.category])}</span><i>·</i><span className={task.status==='open'&&waitingDays(task,day)>0&&hasArrived(task,day)?'older':''}>{dayLabel(task,day,locale)}</span>
+            {task.repeat&&<><i>·</i><span className="repeat-note"><Repeat size={11} aria-hidden="true"/>{w(...repeatNames[task.repeat])}</span></>}</small></span>
         </button>{task.status==='open'?<button className="complete-btn" type="button" title={w('Mark complete','标记完成')} aria-label={w('Complete','完成')+' '+title} onClick={()=>onStatus(task,'done')}><Circle size={21}/><Check className="check-hover" size={13}/></button>:<button className="complete-btn restore-btn" aria-label={w('Restore','恢复')+' '+title} onClick={()=>{restoring.current={id:task.id,index};onStatus(task,'open')}}><RotateCcw size={16}/></button>}</div>
-        {active&&<div className="entry-tools"><span title={task.planDate}><CalendarDays size={12}/>{archive?w('Planned for ','计划日期 ')+task.planDate:formatDay(task.planDate,locale)}</span>{task.status==='open'&&<><button onClick={()=>onEdit(task)}><Pencil size={12}/>{w('Edit','编辑')}</button><button onClick={()=>onStatus(task,'cancelled')}><X size={13}/>{w('Cancel task','取消任务')}</button></>}</div>}
+        {active&&<div className="entry-tools"><span title={task.planDate}><CalendarDays size={12}/>{archive?w('Planned for ','计划日期 ')+task.planDate:formatDay(task.planDate,locale)}</span>{task.status==='open'&&<>
+          {onFocus&&hasArrived(task,day)&&<button className="focus-start" onClick={()=>onFocus(task.id)}><Flame size={14}/>{focusing?w('View focus candle','查看专注烛灯'):w('Focus for 5 min','陪它专注 5 分钟')}</button>}
+          <div className="entry-actions">
+            {onReschedule&&hasArrived(task,day)&&(task.planDate<=day
+              ?<button className="move-day" aria-description={w('Move it to Upcoming for tomorrow. Its spirit keeps its seat and keeps waiting.','移到「未来」，明天再做。幽灵留在原位，继续等待。')} onClick={()=>move(task,index,shiftDay(day,1))}><Sunrise size={13}/>{w('Tomorrow','明天')}</button>
+              :<button className="move-day" aria-description={w('Move it back to Current for today.','移回「当前」，今天做。')} onClick={()=>move(task,index,day)}><Sun size={13}/>{w('Back to today','改回今天')}</button>)}
+            <button onClick={()=>onEdit(task)}><Pencil size={12}/>{w('Edit','编辑')}</button><button onClick={()=>onStatus(task,'cancelled')}><X size={13}/>{w('Cancel task','取消任务')}</button></div></>}</div>}
       </article>})}
-      {visible.length===0&&!first&&<div className="empty-list">{term?<Search/>:archive?<CheckCheck/>:<ListChecks/>}
+      {visible.length===0&&!first&&<div className={'empty-list'+(settling?' settling':'')}>{term?<Search/>:archive?<CheckCheck/>:<ListChecks/>}
         <h3>{term?w('No matching titles','没有匹配的标题'):filter==='now'?w('Nothing due today','今天的事情都理清了'):filter==='later'?w('No upcoming tasks','还没有未来任务'):w('No entries yet','还没有记录')}</h3>
-        <p>{term?w('Try another title or clear the search.','试试其他标题，或清除搜索。'):filter==='now'?w('Add a task to give a spirit a home.','记下一件事，让一只幽灵住进小屋。'):filter==='later'?w('Tasks planned for another day appear here.','计划在以后处理的事会留在这里。'):w('Your room remembers what you close.','处理过的事都会收在手记里。')}</p></div>}
+        <p>{term?w('Try another title or clear the search.','试试其他标题，或清除搜索。'):filter==='now'?(rested
+          ?<><span className="quiet-line">{w('The last spirit has found its peace.','最后一只幽灵也安心离开了。')}</span>{w(' ','')}<span className="quiet-line">{w('Your room is quiet for today.','今天的小屋很安静。')}</span></>
+          :waitingLater?w(waitingLater===1?'One spirit is still in the room, waiting for a task in Upcoming.':waitingLater+' spirits are still in the room, waiting for tasks in Upcoming.',waitingLater+' 只幽灵仍在小屋里，等着「未来」里的任务。')
+          :w('Add a task to give a spirit a home.','记下一件事，让一只幽灵住进小屋。')):filter==='later'?w('Tasks planned for another day appear here.','计划在以后处理的事会留在这里。'):w('Your room remembers what you close.','处理过的事都会收在手记里。')}</p></div>}
     </div>
     {((archive&&(matches.length>0||term))||pageCount>1)&&<div className="journal-pages">
       <span role="status" aria-live="polite">{matches.length>entriesPerPage
@@ -186,5 +220,7 @@ export function Ledger({tasks,leaving,filter,day,locale,selected,focusRow,onFilt
       {first&&<span><CalendarDays size={13}/>{w('Planning ahead?','想安排未来的事？')}</span>}
       <button className={first?'first-full-editor':'primary wide'} onClick={onAdd}><Plus size={first?13:17}/>{w('Add a task','添加任务')}</button>
     </div>}
+    {first&&onExploreDemo&&<p className="first-demo"><FlaskConical size={13} aria-hidden="true"/>{w('Want to see a lived-in room first?','想先看看住满幽灵的小屋？')}
+      <button onClick={onExploreDemo}>{w('Explore the demo room','逛逛演示房间')}</button></p>}
   </section>
 }

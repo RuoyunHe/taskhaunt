@@ -32,9 +32,15 @@ test('two tabs retain independent edits to the same personal task',async({page,c
   await button(page,'Save task').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.reload()
+  // Both edits survive. The task moves to Upcoming, and its spirit stays because it had already arrived.
+  await expect(page.getByTestId('spirits-count')).toHaveText('1')
   await page.getByRole('button',{name:/^Upcoming/}).click()
   await expect(button(page,'Select Renamed in the other tab')).toBeVisible()
   await expect(button(page,'Select '+name)).toHaveCount(0)
+  const renamed = button(page,'Select Renamed in the other tab')
+  if (await renamed.getAttribute('aria-pressed') !== 'true') await renamed.click()
+  await button(page,'Edit').click()
+  await expect(page.getByLabel('Planned date')).toHaveValue('2099-11-25')
 })
 
 test('a same-field conflict keeps the draft available and the saved title intact',async({page,context}) => {

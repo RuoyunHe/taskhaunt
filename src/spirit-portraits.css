@@ -27,26 +27,12 @@
   gap: 2px 8px;
 }
 
-.spirit-notes .focus-note,
 .spirit-notes .locate-note {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
   min-height: 34px;
-}
-
-.spirit-notes .focus-note {
-  border-radius: 5px;
-  padding: 2px 7px;
-  margin-left: -4px;
-  font-size: 11.5px;
-  font-weight: 650;
-  color: #795830;
-}
-
-.spirit-notes .focus-note:hover {
-  background: #e9dfc6;
 }
 
 @media (max-width: 760px) {

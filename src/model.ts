@@ -10,6 +10,8 @@ export type Scene = 'empty' | 'three' | 'eight' | 'backlog'
 export type Locale = 'en' | 'zh'
 export const zone = 'Asia/Singapore'
 export const undoWindowMs = 12_000
+export const repeats = ['daily', 'weekly'] as const
+export type Repeat = typeof repeats[number]
 export interface Task {
   id: string
   title: string
@@ -21,6 +23,14 @@ export interface Task {
   closedAt: number | null
   slot: number
   seed: number
+  /** The day this task's spirit arrived. Stored only after a waiting task was moved to a later
+   *  plan date, so it is always earlier than `planDate`. Rescheduling never resets it. */
+  waitingSince?: string
+  repeat?: Repeat
+  /** The next occurrence created when this repeating task was completed. */
+  nextId?: string
+  /** An image the user chose for this task's spirit: a small PNG, JPEG or WebP data URL (see validImage). */
+  image?: string
   editOperations?: Partial<Record<keyof Draft,string>>
 }
 export interface Room {
@@ -32,7 +42,14 @@ export interface Room {
   // Only example rooms have demo settings. Real rooms always follow the local day.
   demo?: { day: string; scene: Scene; appearance: 'auto' | Weather; customized?: boolean }
 }
-export type Draft = Pick<Task, 'title' | 'category' | 'planDate'>
+export type Draft = Pick<Task, 'title' | 'category' | 'planDate' | 'repeat' | 'image'>
+/** Longest accepted spirit image. Uploads are resized to 256 pixels, which stays well below this. */
+export const maxImageLength = 400_000
+/** A spirit image is a base64 raster data URL. SVG, remote URLs and anything else are refused. */
+export function validImage(value:unknown): value is string {
+  return typeof value==='string' && value.length<=maxImageLength &&
+    /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)
+}
 export type Filter = 'now' | 'later' | 'done' | 'cancelled'
 const calendar = new Intl.DateTimeFormat('en-CA', {timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'})
 export function localDay(now: number | Date = Date.now()): string {
@@ -52,14 +69,35 @@ export function shiftDay(day:string, amount:number):string {
 export function age(day:string, planned:string):number {
   return Math.max(0, Math.round((Date.parse(day)-Date.parse(planned))/dayMs))
 }
-export function currentTasks(tasks:Task[],day:string):Task[] {
-  return tasks.filter(t=>t.status==='open' && t.planDate<=day)
+/** The day a task's spirit arrived in the room. A spirit stays from then until the task is closed. */
+export function arrivalDay(t:Pick<Task,'planDate'|'waitingSince'>):string {
+  return t.waitingSince!==undefined && t.waitingSince<t.planDate ? t.waitingSince : t.planDate
 }
+export function hasArrived(t:Pick<Task,'planDate'|'waitingSince'>,day:string):boolean {
+  return arrivalDay(t)<=day
+}
+/** Days since the spirit arrived. Moving the plan date does not reset this. */
+export function waitingDays(t:Pick<Task,'planDate'|'waitingSince'>,day:string):number {
+  return age(day,arrivalDay(t))
+}
+/** Open tasks whose spirit is in the room on `day`, including those planned again for a later day. */
+export function currentTasks(tasks:Task[],day:string):Task[] {
+  return tasks.filter(t=>t.status==='open' && hasArrived(t,day))
+}
+/** The ledger tab for a task. An open task planned for a later day is Upcoming, even when its
+ *  spirit has already arrived and stays in the room (see `currentTasks`). */
 export function taskFilter(t:Task,day:string): Filter {
-  return t.status==='open' ? (t.planDate>day?'later':'now') : t.status
+  return t.status==='open' ? (t.planDate<=day?'now':'later') : t.status
+}
+/** The next plan date of a repeating task completed on `completedOn`: one day or one week after
+ *  the day it was actually completed, whatever day it was planned for. */
+export function nextOccurrence(completedOn:string, repeat:Repeat):string {
+  return shiftDay(completedOn,repeat==='daily'?1:7)
 }
 function validDraft(d:Draft) {
-  if (!d.title.trim() || d.title.trim().length>140 || !areas.includes(d.category) || !validDay(d.planDate)) throw new Error('invalid-task')
+  if (!d.title.trim() || d.title.trim().length>140 || !areas.includes(d.category) || !validDay(d.planDate)
+    || (d.repeat!==undefined && !repeats.includes(d.repeat))
+    || (d.image!==undefined && !validImage(d.image))) throw new Error('invalid-task')
 }
 function assignSlot(tasks:Task[], area:Area, now:number, preferred?:number, except?:string) {
   const occupied=new Set(tasks.filter(t=>t.id!==except && t.category===area &&
@@ -74,12 +112,21 @@ export function createTask(tasks:Task[],draft:Draft,now=Date.now(),id=crypto.ran
   let seed=0
   for (const c of id) seed=(Math.imul(31,seed)+c.charCodeAt(0))>>>0
   return {id,title:draft.title.trim(),category:draft.category,planDate:draft.planDate,
-    status:'open',createdAt:now,updatedAt:now,closedAt:null,slot:assignSlot(tasks,draft.category,now),seed}
+    status:'open',createdAt:now,updatedAt:now,closedAt:null,slot:assignSlot(tasks,draft.category,now),seed,
+    ...(draft.repeat?{repeat:draft.repeat}:{}),...(draft.image?{image:draft.image}:{})}
 }
-export function editTask(tasks:Task[],id:string,draft:Draft,now=Date.now()):Task[] {
+/** `day` is the room's day. A task already in the room keeps its arrival day when its plan date moves. */
+export function editTask(tasks:Task[],id:string,draft:Draft,now=Date.now(),day=localDay(now)):Task[] {
   validDraft(draft)
-  return tasks.map(t=>t.id!==id?t:{...t,...draft,title:draft.title.trim(),updatedAt:now,
-    slot:t.category===draft.category?t.slot:assignSlot(tasks,draft.category,now,undefined,id)})
+  return tasks.map(t=>{
+    if(t.id!==id)return t
+    const since=hasArrived(t,day)&&arrivalDay(t)<draft.planDate?arrivalDay(t):draft.planDate
+    const {waitingSince:_since,repeat:_repeat,image:_image,...rest}=t
+    return {...rest,title:draft.title.trim(),category:draft.category,planDate:draft.planDate,updatedAt:now,
+      slot:t.category===draft.category?t.slot:assignSlot(tasks,draft.category,now,undefined,id),
+      ...(since<draft.planDate?{waitingSince:since}:{}),...(draft.repeat?{repeat:draft.repeat}:{}),
+      ...(draft.image?{image:draft.image}:{})}
+  })
 }
 export function setStatus(tasks:Task[],id:string,status:Status,now=Date.now()):Task[] {
   const target=tasks.find(t=>t.id===id)
@@ -144,18 +191,24 @@ export function readBackup(value:unknown):Task[] {
   const ids=new Set<string>(), slots=new Set<string>()
   return b.tasks.map(raw=>{
     if(!raw || typeof raw!=='object') return invalid()
-    const {id,title,category,status,planDate,createdAt,updatedAt,closedAt,slot,seed}=raw
+    const {id,title,category,status,planDate,createdAt,updatedAt,closedAt,slot,seed,waitingSince,repeat,nextId,image}=raw
     if(typeof id!=='string'||!id.trim()||id.length>160||ids.has(id)||typeof title!=='string'||
       !title.trim()||title.length>140||!areas.includes(category)||!validDay(planDate)||
       !['open','done','cancelled'].includes(status)||!timestamp(createdAt)||!timestamp(updatedAt)||
       updatedAt<createdAt||!Number.isSafeInteger(slot)||slot<0||!Number.isSafeInteger(seed)||seed<0||
-      (status==='open'?closedAt!==null:(!timestamp(closedAt)||closedAt<createdAt||closedAt>updatedAt))) return invalid()
+      (status==='open'?closedAt!==null:(!timestamp(closedAt)||closedAt<createdAt||closedAt>updatedAt))||
+      (waitingSince!==undefined&&(!validDay(waitingSince)||waitingSince>planDate))||
+      (repeat!==undefined&&!repeats.includes(repeat))||
+      (nextId!==undefined&&(typeof nextId!=='string'||!nextId.trim()||nextId.length>160))||
+      (image!==undefined&&!validImage(image))) return invalid()
     ids.add(id)
     const position=category+'-'+slot
     if(status==='open'){
       if(slots.has(position)) return invalid()
       slots.add(position)
     }
-    return {id,title,category,status,planDate,createdAt,updatedAt,closedAt,slot,seed}
+    return {id,title,category,status,planDate,createdAt,updatedAt,closedAt,slot,seed,
+      ...(waitingSince!==undefined&&waitingSince<planDate?{waitingSince}:{}),
+      ...(repeat!==undefined?{repeat}:{}),...(nextId!==undefined?{nextId}:{}),...(image!==undefined?{image}:{})}
   })
 }

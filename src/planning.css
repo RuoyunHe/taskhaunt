@@ -1,0 +1,268 @@
+/* Every spirit in the room, the Tomorrow action, repeating tasks, and the demo as a side room.
+   Loaded after night.css. */
+
+/* Seats 2 and up draw smaller spirits around each corner (see seatLayout.ts). */
+.spirit-anchor { width: calc(9.45% * var(--spirit-scale, 1)); }
+
+/* Long titles stay within two lines on the spirit's name tag. The ledger shows the full title. */
+.spirit-tag {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* Keyboard users can jump past the room to the task list. */
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -64px;
+  z-index: 100;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--moon);
+  color: #2b2334;
+  font-size: 13px;
+  font-weight: 650;
+  box-shadow: 0 6px 20px #0009;
+}
+.skip-link:focus { top: 10px; outline: 3px solid var(--amber); outline-offset: 2px; }
+.ledger:focus { outline: none; }
+.ledger:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
+
+/* The demo is a side room: a quiet entry at the top right, a clear way back once inside. */
+.top-actions .demo-link { gap: 6px; }
+.demo-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -6px 0 18px;
+  padding: 10px 12px 10px 14px;
+  border: 1px dashed #e7b36a70;
+  border-radius: 10px;
+  background: #e7b36a12;
+  color: var(--moon-dim);
+  font-size: 13px;
+}
+.demo-notice > svg { flex-shrink: 0; color: var(--amber); }
+.demo-notice p { flex: 1; line-height: 1.45; }
+.demo-notice strong { color: var(--moon); font-weight: 650; }
+.demo-notice button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 7px 14px;
+  border-radius: 7px;
+  background: var(--moon);
+  color: #2b2334;
+  font-size: 13px;
+  font-weight: 650;
+}
+.demo-notice button:hover { background: #fff6e3; }
+.first-demo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: -4px 21px 18px;
+  color: #66705f;
+  font-size: 12px;
+}
+.first-demo svg { color: #8a6d47; }
+.first-demo button {
+  padding: 4px 0;
+  color: #2e4d39;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.guide .guide-demo { padding: 14px; border: 1px dashed #d6bf97; border-radius: 8px; background: #f5efdc; }
+.guide .guide-demo > svg { color: #9a7440; }
+.guide .guide-demo button { margin-top: 10px; }
+
+/* Ledger rows: the repeat rhythm and the one-tap move between today and tomorrow. */
+.repeat-note { display: inline-flex; align-items: center; gap: 3px; }
+.entry-tools .move-day { font-weight: 650; color: #6a4b26; }
+
+/* Task form: date and repeat side by side, with a short note on what happens next. */
+.form-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.form-pair > label { display: grid; gap: 6px; }
+.form select {
+  width: 100%;
+  min-width: 0;
+  min-height: 39px;
+  padding: 8px 10px;
+  border: 1px solid #cbcdbb;
+  border-radius: 5px;
+  background: #fffefa;
+  color: inherit;
+  font-size: 14px;
+}
+.form-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: -6px;
+  color: #5e6b5d;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.form-note svg { flex-shrink: 0; margin-top: 2px; color: #718363; }
+
+/* The room's controls sit in a bar above the picture and the hidden spirits in a strip below it,
+   so no control ever covers a spirit, whatever the width. */
+.picture-top {
+  position: static;
+  inset: auto;
+  gap: 8px;
+  padding: 8px 12px;
+  pointer-events: auto;
+  background: linear-gradient(#2f2638, #29212f);
+  border-bottom: 1px solid #e7b36a40;
+}
+.room-overflow {
+  padding: 8px 12px 10px;
+  border-top: 1px solid #e7b36a40;
+  background: #231c29;
+}
+.overflow-controls { position: static; gap: 6px; }
+.overflow-controls button {
+  min-height: 32px;
+  padding: 5px 11px;
+  gap: 4px;
+  border-radius: 16px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.overflow-controls button svg { transition: transform 150ms; }
+.overflow-controls button[aria-expanded="true"] { background: #e7b36a24; border-color: #d29d57; }
+.overflow-controls button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.overflow-list { margin-top: 8px; }
+.overflow-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 168px), 1fr));
+  gap: 6px;
+}
+.overflow-list li button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 5px 10px 5px 5px;
+  border: 1px solid var(--night-line);
+  border-radius: 10px;
+  background: #ffffff08;
+  color: var(--moon);
+  font-size: 12.5px;
+  text-align: left;
+}
+.overflow-list li button:hover { background: #ffffff14; border-color: #e7b36a77; }
+.overflow-list button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.overflow-portrait {
+  position: relative;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #f5d38633, #f4e9d40d 70%);
+}
+.overflow-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.overflow-list li small { flex-shrink: 0; color: #d6b582; font: 500 10px/1 var(--mono); }
+.overflow-list nav {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--moon-dim);
+  font: 500 11px var(--mono);
+}
+.overflow-list nav button {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--night-line);
+  border-radius: 50%;
+  color: var(--moon);
+}
+.overflow-list nav button:disabled { opacity: .4; }
+/* The enlarged room leaves space for the bar, the counts and the note, and scrolls a long list. */
+.expanded { width: min(96vw, calc((100dvh - 150px) * 1.78), 1550px); overflow-y: auto; }
+
+/* Assistant access: a status line in the footer while an assistant is paired. */
+footer { flex-wrap: wrap; gap: 8px 18px; }
+.assistant-status { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; font-size: 12px; color: var(--moon-dim); }
+.assistant-status [role="status"] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assistant-status.is-connected svg { color: #9fd3a6; }
+.assistant-status.is-rejected svg, .assistant-status.is-rejected [role="status"] { color: #f2c48a; }
+.assistant-status.is-offline svg, .assistant-status.is-connecting svg { opacity: .6; }
+.assistant-status.is-elsewhere svg, .assistant-status.is-unchosen svg { color: #f2c48a; }
+.assistant-status.is-outdated svg, .assistant-status.is-outdated [role="status"] { color: #f2c48a; }
+.assistant-consent .assistant-switch { padding: 9px 11px; border-left: 3px solid #c79a4b; background: #f6ecd6; color: #4d3a1c; border-radius: 4px; }
+.assistant-status button { flex-shrink: 0; padding: 4px 2px; text-decoration: underline; text-underline-offset: 3px; }
+.assistant-consent p { font-size: 13.5px; line-height: 1.5; }
+
+/* A spirit wearing the user's image: never mirrored, so text and faces in it read the right way. */
+.spirit-anchor.right-spirit .ghost-body.has-image { transform: none; }
+.visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+/* Task form: the spirit's look. */
+.spirit-image-row { display: flex; align-items: center; gap: 14px; }
+.spirit-image-preview {
+  position: relative;
+  flex-shrink: 0;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 45%, #f5e6bf, #e6d6ad 70%);
+  box-shadow: inset 0 0 0 1px #d8c79f;
+}
+.spirit-image-preview .ghost-body { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); }
+.spirit-image-body { min-width: 0; display: grid; gap: 6px; }
+.spirit-image-body > p:first-child { font-size: 12.5px; line-height: 1.45; color: #55604f; }
+.spirit-image-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.spirit-image-actions .secondary { min-height: 36px; padding: 6px 12px; font-size: 12.5px; }
+.form .spirit-image-actions .plain { color: #6a4b26; font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; }
+.spirit-image-status { font-size: 12px; color: #4f6a48; min-height: 0; }
+.spirit-image-status:empty { display: none; }
+
+@media (max-width: 760px) {
+  .picture-top { padding: 6px 10px; }
+  .room-overflow { padding: 7px 10px 9px; }
+  .expanded { width: min(98vw, calc((100dvh - 130px) * 1.78)); }
+  .top-actions .demo-link span { display: none; }
+  .demo-notice { flex-wrap: wrap; margin: 0 0 14px; font-size: 12.5px; }
+  .demo-notice p { flex-basis: calc(100% - 30px); }
+  .demo-notice button { margin-left: auto; min-height: 44px; }
+  .first-demo { margin-inline: 16px; }
+  /* Undo lasts twelve seconds, so it gets a full-size touch target. */
+  .toast button { min-height: 44px; padding-inline: 10px; }
+  .toast .toast-close { min-width: 44px; justify-content: center; }
+  /* The assistant status takes its own line and wraps, and Disconnect is a full-size touch target. */
+  .assistant-status { flex-basis: 100%; }
+  .assistant-status [role="status"] { white-space: normal; }
+  .assistant-status button { min-height: 44px; padding-inline: 8px; }
+  .spirit-image-actions .secondary, .form .spirit-image-actions .plain { min-height: 44px; }
+}
+@media (max-width: 420px) {
+  .form-pair { grid-template-columns: 1fr; }
+}

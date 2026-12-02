@@ -5,7 +5,7 @@ const count=(p:Page)=>p.getByTestId('spirits-count')
 const sprite=(p:Page,id:string)=>p.locator('.spirit-anchor[data-task-id="'+id+'"][data-leaving="false"]')
 const props=(p:Page,id:string)=>sprite(p,id).locator('.keepsake')
 const row=(p:Page,id:string)=>p.locator('[data-entry="'+id+'"]')
-test.beforeEach(async({page})=>{await page.goto('/');await expect(count(page)).toHaveText('3')})
+test.beforeEach(async({page})=>{await page.goto('/?room=demo');await expect(count(page)).toHaveText('3')})
 
 test('P01 P02 P03: same eight spirits, different nights, two-way selection',async({page})=>{
   await button(page,'Empty room').click();await expect(count(page)).toHaveText('0')
@@ -19,7 +19,8 @@ test('P01 P02 P03: same eight spirits, different nights, two-way selection',asyn
   expect(await page.locator('.spirit-anchor').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-task-id')).sort())).toEqual(ids)
   await button(page,'Select '+title).click();await expect(sprite(page,id)).toHaveClass(/is-selected/)
   await sprite(page,'sample-B').getByRole('button').click();await expect(row(page,'sample-B')).toHaveClass(/chosen/)
-  await expect(button(page,'Select Organize lecture notes')).toBeFocused()
+  await expect(page.getByRole('group',{name:'Organize lecture notes'})).toBeFocused()
+  await button(page,'Open in ledger').click();await expect(button(page,'Select Organize lecture notes')).toBeFocused()
 })
 
 test('P04 P05 P07: only A settles, restore after farewell, both survive reload',async({page})=>{
@@ -78,10 +79,12 @@ test('P11: a rejected write leaves the spirit and both paper props in place',asy
   await button(page,'Complete '+title).click();await expect(page.getByRole('status')).toContainText('Could not save')
   await expect(count(page)).toHaveText('3');await expect(page.locator('.is-leaving')).toHaveCount(0);await expect(props(page,id)).toHaveCount(2)
 })
-test('P12: narrow screen, reduced motion, overflow and Chinese UI stay operable',async({page})=>{
+test('P12: narrow screen, reduced motion, a third desk spirit and Chinese UI stay operable',async({page})=>{
   await page.setViewportSize({width:360,height:740});await page.emulateMedia({reducedMotion:'reduce'})
   await button(page,'Add a task').click();await page.getByLabel('Save to').selectOption('demo');await page.getByLabel('Task name').fill('A third book');await button(page,'Save task').click()
-  await expect(count(page)).toHaveText('4');await page.locator('.overflow-controls button').click()
+  // A third task at the desk gets its own smaller spirit instead of a "+1" chip.
+  await expect(count(page)).toHaveText('4');await expect(page.locator('.overflow-controls')).toHaveCount(0)
+  await button(page,'Find task · A third book').click();await button(page,'Open in ledger').click()
   await expect(button(page,'Select A third book')).toBeFocused()
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
   await button(page,'Switch to Chinese').click();await button(page,'完成 A third book').click();await expect(count(page)).toHaveText('3')

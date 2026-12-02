@@ -1,4 +1,4 @@
-import {areas,createTask,validDay,type Draft,type Room,type Space,type Task} from './model'
+import {areas,createTask,dayForRoom,localDay,repeats,validDay,validImage,type Draft,type Room,type Space,type Task} from './model'
 import {withUserTasks} from './demoEdits'
 import {commitWrite,listWrites,stageWrite,type PendingWrite} from './pendingWrites'
 import {mergeTaskEdit,TaskConflict} from './taskChanges'
@@ -27,7 +27,8 @@ export function applyTaskSave(room:Room,intent:SaveIntent) {
   // A surviving field marker proves this entire edit already committed, even
   // when another tab has since changed a different field or closed the task.
   if(existing && Object.values(existing.editOperations??{}).includes(intent.operationId))return {room,task:existing}
-  const tasks=mergeTaskEdit(room.tasks,intent.baseline,intent.draft,intent.actionAt,intent.operationId)
+  const tasks=mergeTaskEdit(room.tasks,intent.baseline,intent.draft,intent.actionAt,intent.operationId,
+    dayForRoom(room,localDay(intent.actionAt)))
   return {room:tasks===room.tasks?room:withUserTasks(room,tasks),task:tasks.find(t=>t.id===intent.taskId)!}
 }
 
@@ -41,7 +42,9 @@ export async function recoverTaskSaves(space:Space) {
   const intents=(['demo','personal'] as const).flatMap(destination=>listWrites<SaveIntent>('save',destination,intent=>
     intent.destination===destination && (intent.origin==='demo'||intent.origin==='personal') &&
     (!intent.baseline || intent.baseline.id===intent.taskId) && typeof intent.draft?.title==='string' &&
-    areas.includes(intent.draft.category) && validDay(intent.draft.planDate)))
+    areas.includes(intent.draft.category) && validDay(intent.draft.planDate) &&
+    (intent.draft.repeat===undefined || repeats.includes(intent.draft.repeat)) &&
+    (intent.draft.image===undefined || validImage(intent.draft.image))))
     .filter(intent=>intent.origin===space || intent.destination===space)
     .sort((a,b)=>a.actionAt-b.actionAt)
   let arrival:Task|undefined,failure:FailedSave|undefined

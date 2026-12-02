@@ -14,5 +14,14 @@
 .focus-small{display:flex;align-items:center;gap:7px}.focus-small button{color:#f1e6ca;font-size:11px;min-height:28px;padding:2px}
 .focus-small button:hover{text-decoration:underline}
 .spirit-candle{position:absolute;z-index:3;width:4.6%;height:10%;pointer-events:none;transform:translate(53%,7%)}
-@media(max-width:760px){.focus-candle{grid-column:1;grid-row:2;margin-top:0}.workspace-grid:has(.focus-candle) .ledger-column{grid-row:3}.workspace-grid:has(.focus-candle) .demo-tools{grid-row:4}}
+/* The selected ledger row starts the candle. styles.css loads later, so these selectors outrank it. */
+.ledger .entry-tools{flex-wrap:wrap;row-gap:5px}
+.entry-tools .entry-actions{display:flex;align-items:center;gap:10px}
+.entry-tools .focus-start{gap:5px;padding:4px 9px;border:1px solid #d0bd91;border-radius:6px;background:#f2e5c3;color:#6a4b26;font-size:11.5px;font-weight:650;text-decoration:none}
+.entry-tools .focus-start:hover{background:#eadab0}
+.entry-tools .focus-start svg{color:#a8692c}
+@media(max-width:760px){.focus-candle{grid-column:1;grid-row:2;margin-top:0}.workspace-grid:has(.focus-candle) .ledger-column{grid-row:3}.workspace-grid:has(.focus-candle) .demo-tools{grid-row:4}
+  .entry-tools .focus-start{order:-1;flex:1 0 100%;justify-content:center;min-height:44px;margin-top:4px;font-size:14px}
+  /* While a toast is showing, a selected row scrolled up from below stops above it. */
+  .app-shell:has(.toast) .entry-list .entry{scroll-margin-bottom:84px}}
 @media(max-width:520px){.focus-candle{grid-template-columns:45px minmax(0,1fr);gap:5px 10px;padding:9px 12px}.focus-art{width:45px}.focus-details h2{font-size:19px}.focus-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:14px}.focus-small button{min-height:34px}}

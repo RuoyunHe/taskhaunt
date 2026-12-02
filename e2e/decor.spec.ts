@@ -7,7 +7,7 @@ const open = (page: Page) => button(page, 'Decorate room').click()
 const save = (page: Page) => button(page, 'Save changes').click()
 
 test('the built room loads all three interiors and every furniture illustration', async ({page}) => {
-  await page.goto('/')
+  await page.goto('/?room=demo')
   await open(page)
   const preview = page.getByRole('group', {name:'Room preview'})
   const painted = (selector:string) => preview.locator(selector).evaluate(node => {
@@ -62,7 +62,7 @@ test('the built room loads all three interiors and every furniture illustration'
 })
 
 test('a saved interior remembers its furniture without disturbing selection or ghost seating', async ({page}) => {
-  await page.goto('/')
+  await page.goto('/?room=demo')
   await button(page,'Select Review machine learning').click()
   const spirit = page.locator('.spirit-anchor[data-task-id="sample-A"]')
   const seat = await spirit.getAttribute('style')
@@ -90,7 +90,7 @@ test('a saved interior remembers its furniture without disturbing selection or g
 })
 
 test('dragging a stool updates its position and a cancelled reset keeps the saved room', async ({page}) => {
-  await page.goto('/')
+  await page.goto('/?room=demo')
   await open(page)
   const preview = page.getByRole('group',{name:'Room preview'})
   const layer = (await preview.locator('svg.interior-layers').boundingBox())!
@@ -119,7 +119,7 @@ test('dragging a stool updates its position and a cancelled reset keeps the save
 })
 
 test('changing the decor during an undo window still brings the same spirit back', async ({page}) => {
-  await page.goto('/')
+  await page.goto('/?room=demo')
   await button(page,'Complete Review machine learning').click()
   await expect(page.getByTestId('spirits-count')).toHaveText('2')
   await open(page)
@@ -147,7 +147,7 @@ test('two decorators merge their independent choices in the same personal room',
 })
 
 test('a failed decor save retains the draft for retry and the saved room for cancellation', async ({page}) => {
-  await page.goto('/')
+  await page.goto('/?room=demo')
   await open(page)
   await option(page,'Glasshouse').check()
   await page.evaluate(() => {
@@ -165,7 +165,7 @@ test('a failed decor save retains the draft for retry and the saved room for can
 
 test('a mobile keyboard user can place furniture, export it, and import a legacy room', async ({page}) => {
   await page.setViewportSize({width:360,height:640})
-  await page.goto('/')
+  await page.goto('/?room=demo')
   await open(page)
   const initial=option(page,'Stool left')
   await initial.focus()
@@ -204,7 +204,7 @@ test('a mobile keyboard user can place furniture, export it, and import a legacy
 test.describe('touch furniture placement', () => {
   test.use({hasTouch:true, isMobile:true, viewport:{width:360,height:640}})
   test('a finger can drag the rug while the phone preview stays in place', async ({page}) => {
-    await page.goto('/')
+    await page.goto('/?room=demo')
     await open(page)
     const preview = page.getByRole('group',{name:'Room preview'})
     const floor = (await preview.locator('.interior-layers').boundingBox())!

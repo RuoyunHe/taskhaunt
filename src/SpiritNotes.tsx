@@ -1,5 +1,5 @@
-import { ArrowDownRight, ChevronLeft, ChevronRight, Feather, Flame } from 'lucide-react'
-import { age, displayTitle, type Locale, type Task } from './model'
+import { ArrowDownRight, ChevronLeft, ChevronRight, Feather } from 'lucide-react'
+import { arrivalDay, displayTitle, waitingDays, type Locale, type Task } from './model'
 import type { SeatMap } from './seating'
 import { areaNames, spiritNames, words } from './words'
 import './spirit-portraits.css'
@@ -27,9 +27,21 @@ const descriptions = {
   'keepsakes-watch': ['Two little keys drift beside an old pocket watch.', '两把小钥匙在老怀表旁轻轻晃动。'],
 } as const
 
+const belongings = {
+  study: ['two loose pages', '两张散页'],
+  home: ['two scraps of linen', '两块布料'],
+  letters: ['two little notes', '两张信笺'],
+  keepsakes: ['two little keys', '两把小钥匙'],
+} as const
+
 export function describeSpirit(task: Task, locale: Locale, seat?: number) {
-  const [englishNote, chineseNote] = descriptions[spriteFor(task)]
   const w = words(locale)
+  // A spirit with the user's own image keeps its corner's belongings, but not the costume or bell.
+  if (task.image) {
+    const [en, zh] = belongings[task.category]
+    return w(`It wears the image you chose, with ${en} beside it.`, `它换上了你选的图片，身边还有${zh}。`)
+  }
+  const [englishNote, chineseNote] = descriptions[spriteFor(task)]
   return w(englishNote, chineseNote) + (seat === 1 ? w(' A brass bell hangs at its side.', '腰边还系着一只黄铜铃。') : '')
 }
 
@@ -41,6 +53,11 @@ interface PortraitProps {
 }
 
 export function SpiritPortrait({ task, seat, farewell = false, className }: PortraitProps) {
+  // The user's image replaces the costume everywhere the spirit appears: in the room, its farewell,
+  // its card, the notes and the hidden-spirit list. It is never mirrored.
+  if (task.image) return <svg className={[className, 'has-image'].filter(Boolean).join(' ')} viewBox="0 0 110 110" aria-hidden="true" focusable="false">
+    <image href={task.image} x="4" y="4" width="102" height="102" preserveAspectRatio="xMidYMid meet"/>
+  </svg>
   const glyph = spriteFor(task)
   const pose = farewell ? (glyph === 'study' ? 'farewell' : glyph + '-farewell') : glyph
   const carriesBell = seat === 1
@@ -70,19 +87,22 @@ interface NotesProps {
   seats?: SeatMap
   onSelect: (id: string) => void
   onLocate: (id: string) => void
-  onFocus?: (id: string) => void
-  focusing?: boolean
 }
 
-export function SpiritNotes({ tasks, day, selected, locale, seats, onSelect, onLocate, onFocus, focusing = false }: NotesProps) {
+export function SpiritNotes({ tasks, day, selected, locale, seats, onSelect, onLocate }: NotesProps) {
   const w = words(locale)
   if (!tasks.length) return null
   const chosen = tasks.findIndex(task => task.id === selected)
-  const index = chosen >= 0 ? chosen : tasks.reduce((first, candidate, i) =>
-    candidate.planDate < day && candidate.planDate < tasks[first].planDate ? i : first, 0)
+  // Suggest the longest-waiting spirit, but not one its owner has already planned for a later day.
+  const planned = (t: Task) => t.planDate <= day
+  const index = chosen >= 0 ? chosen : tasks.reduce((first, candidate, i) => {
+    const best = tasks[first]
+    if (planned(candidate) !== planned(best)) return planned(candidate) ? i : first
+    return arrivalDay(candidate) < day && arrivalDay(candidate) < arrivalDay(best) ? i : first
+  }, 0)
   const task = tasks[index]
   const seat = seats?.[task.id]?.seat
-  const waiting = age(day, task.planDate)
+  const waiting = waitingDays(task, day)
   function step(offset: number) {
     onSelect(tasks[(index + offset + tasks.length) % tasks.length].id)
   }
@@ -104,9 +124,6 @@ export function SpiritNotes({ tasks, day, selected, locale, seats, onSelect, onL
       </div>
     </div>
     <div className="notes-actions">
-      {onFocus && <button className="focus-note" onClick={() => onFocus(task.id)}>
-        <Flame size={14}/>{focusing ? w('View focus candle', '查看专注烛灯') : w('Focus for 5 min', '陪它专注 5 分钟')}
-      </button>}
       <button className="locate-note" onClick={() => onLocate(task.id)}>{w('Locate this task', '定位这件事')}<ArrowDownRight size={13}/></button>
     </div>
   </aside>

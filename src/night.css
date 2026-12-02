@@ -1,0 +1,159 @@
+/* Lamplit night. The page takes the room illustration's dusk palette, so the room reads as a
+   lit window and the ledger as parchment on a dark desk. Loaded after styles.css. */
+:root {
+  --night: #221c2b;
+  --night-deep: #19141f;
+  --night-raised: #2c2435;
+  --night-line: #4a3d52;
+  --moon: #f4e9d4;
+  --moon-dim: #cbbca9;
+  --amber: #e7b36a;
+  --brass: #8a6d47;
+  --lamp: .2;
+  --mist: 0;
+  background: var(--night-deep);
+}
+
+/* Page: dusk gradient, warm lamplight behind the room, moonlight at the top right. */
+.app-shell {
+  position: relative;
+  isolation: isolate;
+  color: var(--moon);
+  background:
+    radial-gradient(ellipse 62% 42% at 30% 46%, rgb(236 176 98 / var(--lamp)), transparent 72%),
+    radial-gradient(ellipse 42% 32% at 88% 4%, #b9a9e61a, transparent 70%),
+    linear-gradient(180deg, #2b2334 0%, var(--night) 42%, var(--night-deep) 100%);
+}
+.app-shell::before, .app-shell::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+/* A faint field of stars, densest near the top of the window. */
+.app-shell::before {
+  opacity: .5;
+  background:
+    radial-gradient(circle at 12% 9%, #f6e7c4 0 1px, transparent 1.6px),
+    radial-gradient(circle at 37% 4%, #f6e7c4 0 .8px, transparent 1.4px),
+    radial-gradient(circle at 58% 14%, #e9ddff 0 1px, transparent 1.6px),
+    radial-gradient(circle at 79% 7%, #f6e7c4 0 .9px, transparent 1.5px),
+    radial-gradient(circle at 93% 19%, #e9ddff 0 .8px, transparent 1.4px),
+    radial-gradient(circle at 24% 23%, #f6e7c4 0 .7px, transparent 1.3px);
+  mask-image: linear-gradient(#000, transparent 55%);
+}
+/* Mist and a cool vignette gather as the room becomes stirring or haunted. */
+.app-shell::after {
+  opacity: var(--mist);
+  transition: opacity 650ms ease;
+  background:
+    radial-gradient(ellipse 120% 70% at 50% 110%, #8f8aa645, transparent 60%),
+    radial-gradient(ellipse 80% 80% at 50% 45%, transparent 55%, #0b0810c0 100%);
+}
+.app-shell[data-atmosphere="stirring"] { --lamp: .13; --mist: .55; }
+.app-shell[data-atmosphere="haunted"] { --lamp: .07; --mist: 1; }
+
+/* Top bar: a darker band of the same night, with a thread of lamplight beneath it. */
+.topbar {
+  background: #18131ecc;
+  border-bottom: 1px solid #ffffff10;
+  box-shadow: 0 1px 0 #e7b36a24, 0 10px 30px -18px #000;
+  backdrop-filter: blur(6px);
+}
+.brand { color: var(--moon); }
+.topbar nav button, .top-actions button { color: var(--moon-dim); }
+.topbar nav button.nav-active { color: var(--moon); background: #ffffff10; box-shadow: inset 0 0 0 1px #e7b36a33; }
+.topbar nav button:hover, .top-actions button:hover { background: #ffffff14; color: var(--moon); }
+.top-actions .guide-link { border-color: #e7b36a40; }
+
+/* Masthead on the dark page. */
+.date-line { color: #d6b582; }
+.date-rule { background: var(--amber); }
+.masthead h1 { color: var(--moon); text-shadow: 0 0 46px #e7b36a2e; }
+.title-dot { color: var(--amber); }
+.masthead p { color: var(--moon-dim); }
+
+/* The room becomes a brass-framed window that spills warm light. */
+.room-card {
+  border: 1px solid var(--brass);
+  border-radius: 14px;
+  background: var(--night-raised);
+  box-shadow: 0 0 0 4px #00000033, 0 30px 70px -30px #000000d0, 0 0 90px -22px #e7b36a55;
+}
+.room-picture { box-shadow: inset 0 -1px 0 #e7b36a40; }
+.room-metrics { border-top: 0; background: linear-gradient(#2f2638, #29212f); }
+.room-metrics > div { color: var(--moon-dim); }
+.room-metrics > div + div { border-left-color: var(--night-line); }
+.room-metrics svg { color: #c99c62; }
+.room-metrics strong { color: var(--moon); font-size: 16px; }
+.scene-note { background: #231c29; border-top: 1px dashed var(--night-line); color: #b8a998; }
+.spirit-tag { background: #261e2ef5; border-color: #e7b36a88; color: var(--moon); }
+.overflow-controls button { background: #261e2ef2; border-color: #e7b36a77; color: var(--moon); }
+
+/* Parchment pages lifted off the desk. */
+.ledger, .spirit-notes {
+  border-color: #d9ccb2;
+  box-shadow: 0 0 0 1px #00000026, 0 22px 44px -24px #000000d9, 0 1px 0 #ffffffb3 inset;
+}
+/* The page text is pale now, so light surfaces set their own dark ink. */
+.ledger { color: var(--ink); background: linear-gradient(170deg, #fffaf0, #f7efdf); }
+.spirit-notes { background: linear-gradient(160deg, #f6eedb, #efe5cc); }
+
+/* Scene studies recede into the night so the ledger stays the brightest surface. */
+.demo-tools {
+  color: var(--moon);
+  background: #ffffff08;
+  border-color: var(--night-line);
+  box-shadow: none;
+}
+.demo-tools h2 { color: var(--moon); }
+.demo-tools .little-stamp { color: #e2c08c; background: #ffffff0d; border-color: var(--night-line); }
+.tune-button, .plain { color: var(--moon-dim); }
+.tune-button.on, .plain:hover, .tune-button:hover { color: var(--moon); }
+.scene-choices button { color: var(--moon-dim); background: #ffffff08; border-color: var(--night-line); }
+.scene-choices button:hover { background: #ffffff12; color: var(--moon); }
+.scene-choices button[aria-pressed=true] { color: #f8e4bd; background: #e7b36a24; border-color: #d29d57; }
+.tuning { border-top-color: var(--night-line); }
+.tuning label { color: var(--moon-dim); }
+.tuning input, .tuning select, .day-buttons button {
+  color: var(--moon);
+  background: #1d1724;
+  border-color: #5a4b62;
+  color-scheme: dark;
+}
+
+/* The focus candle burns in the same night as the room. */
+.focus-candle {
+  border-color: #6a5560;
+  background: radial-gradient(ellipse 40% 120% at 8% 50%, #e7b36a2e, transparent 70%), linear-gradient(110deg, #3a2f3f, #2b2333 62%, #241e2b);
+  box-shadow: 0 18px 40px -24px #000;
+}
+
+footer { border-top-color: #ffffff14; color: #a89a8b; }
+footer button { color: var(--moon-dim); }
+footer button:hover { color: var(--moon); }
+footer i { color: #6f6170; }
+.loading { color: var(--moon-dim); }
+.storage-error { color: #f3b4a3; }
+.storage-error button { color: var(--moon); text-decoration: underline; text-underline-offset: 3px; }
+
+.toast { background: #2a2232; border-color: #6d5b70; box-shadow: 0 10px 36px #0009; }
+.toast > svg { color: var(--amber); }
+.toast button { color: #f2cb8c; }
+dialog::backdrop { background: #110d16b8; }
+.room-lightbox::backdrop { background: #110d16ee; }
+.expanded { box-shadow: 0 0 0 100vmax #110d16e8; }
+
+@media (max-width: 760px) {
+  /* Bring the room into the first screen on phones. */
+  .masthead { padding: 16px 0 14px; gap: 10px; }
+  .masthead h1 { font-size: clamp(34px, 10vw, 42px); margin: 3px 0 2px; }
+  .masthead p { font-size: 12.5px; }
+  .room-card { box-shadow: 0 0 0 3px #00000033, 0 20px 50px -28px #000000d0, 0 0 60px -20px #e7b36a55; }
+  /* Here the notes sit above the ledger but paint after it, so keep their shadow inside the 16px gap. */
+  .ledger, .spirit-notes { box-shadow: 0 0 0 1px #00000026, 0 9px 12px -10px #000000c0, 0 1px 0 #ffffffb3 inset; }
+}
+@media (max-width: 420px) {
+  .weather-pill { padding: 3px 7px; font-size: 9px; }
+}
